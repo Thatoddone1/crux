@@ -58,6 +58,9 @@ struct SettingsView: View {
                     .foregroundStyle(.red)
                 }
                 Section("Mountain") {
+                    NavigationLink("Tune Ranking") {
+                        MountainTuningView()
+                    }
                     Button("Rescore Mountain") {
                         Task { await session.mountain.reload(unread: session.roomList.unread) }
                     }

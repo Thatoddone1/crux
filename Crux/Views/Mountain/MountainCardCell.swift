@@ -8,7 +8,6 @@ import SwiftUI
 
 struct MountainCardCell: View {
     let room: RoomModel
-    var score: Int = 0
     var breakdown: MountainModel.ScoreBreakdown? = nil
     var isFocused: Bool = true
     var onOpen: (() -> Void)? = nil
@@ -34,7 +33,6 @@ struct MountainCardCell: View {
                 isLowPriority: live.isLowPriority,
                 notification: live.notificationLabel,
                 isMentioned: live.unreadMentions > 0,
-                score: score,
                 breakdown: breakdown,
                 isFocused: isFocused,
                 onOpen: onOpen

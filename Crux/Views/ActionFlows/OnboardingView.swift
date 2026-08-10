@@ -16,16 +16,18 @@ struct OnboardingView: View {
     var showsLoginActions: Bool = true
 
     @State private var currentPage = 0
-    private let totalPages = 5
+    private let totalPages = 7
 
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $currentPage) {
                 WelcomePage().tag(0)
                 MountainPage().tag(1)
-                RoomsSpacesPage().tag(2)
-                MatrixNetworkPage().tag(3)
-                MatrixIDPage().tag(4)
+                TuneRankingPage().tag(2)
+                TeachAboutYouPage().tag(3)
+                RoomsSpacesPage().tag(4)
+                MatrixNetworkPage().tag(5)
+                MatrixIDPage().tag(6)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
@@ -194,7 +196,117 @@ private struct ZoneRow: View {
     }
 }
 
-// MARK: - Page 3: Getting around (Rooms & Spaces)
+// MARK: - Page 3: Tune your ranking, sliders and AI toggle included
+private struct TuneRankingPage: View {
+    @AppStorage(AppConfiguration.Mountain.aiEnabledKey, store: AppConfiguration.defaults)
+    private var aiEnabled = true
+    private let otherSignals = MountainSignal.rankingSignals
+
+    var body: some View {
+        OnboardingPage {
+            VStack(spacing: 8) {
+                Text("Tune your ranking")
+                    .font(.title)
+                    .fontWeight(.bold)
+
+                Text("These signals decide whether a card is important enough to reach the peak, versus staying on the slope. Try one; you can always come back later in Settings.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(.secondary)
+            }
+
+            Toggle(isOn: $aiEnabled) {
+                HStack(spacing: 12) {
+                    Image(systemName: "sparkles")
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Color.accentColor.gradient)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Use on-device AI").font(.headline)
+                        Text(toggleCaption).font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+            .disabled(!MountainModel.isAIDeviceCapable)
+            .padding()
+            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .cornerRadius(16)
+            .animation(.default, value: aiEnabled)
+
+
+            VStack(spacing: 4) {
+                SignalDialRow(signal: .tone, isEnabled: MountainModel.aiAvailability.isActive)
+                Divider()
+                ForEach(Array(otherSignals.enumerated()), id: \.element.id) { index, signal in
+                    SignalDialRow(signal: signal)
+                    if index != otherSignals.count - 1 { Divider() }
+                }
+            }
+            .padding()
+            .background(Color(uiColor: .secondarySystemGroupedBackground))
+            .cornerRadius(16)
+        }
+    }
+
+    private var toggleCaption: String {
+        MountainModel.deviceUnavailableReason ?? "Runs with Apple Intelligence, fully on-device."
+    }
+}
+
+// MARK: - Page 4: Teach it about you, full-screen swipeable ratings
+private struct TeachAboutYouPage: View {
+    @State private var batch: [SampleConversation] = []
+
+    private static let ratingGoal = 3
+
+    var body: some View {
+        OnboardingPage {
+            VStack(spacing: 8) {
+                Text("Teach it about you")
+                    .font(.title)
+                    .fontWeight(.bold)
+
+                Text(MountainModel.aiAvailability.isActive
+                     ? "Rate a few sample messages so it has something to go on. Redoable anytime later in Settings."
+                     : "Turn on-device AI back on above to teach it what matters to you.")
+                    .font(.body)
+                    .multilineTextAlignment(.center)
+                    .foregroundColor(.secondary)
+            }
+
+            if MountainModel.aiAvailability.isActive {
+                if batch.isEmpty {
+                    Label("Got it, thanks", systemImage: "checkmark.circle.fill")
+                        .font(.headline)
+                        .foregroundColor(.secondary)
+                } else {
+                    SampleConversationDeck(items: batch) { convo, importance in
+                        rate(convo, importance: importance)
+                    }
+                    .frame(height: 420)
+                    .clipped()
+                }
+            }
+        }
+        .task {
+            if batch.isEmpty { batch = SampleConversation.randomBatch(excluding: [], count: Self.ratingGoal) }
+        }
+    }
+
+    private func rate(_ convo: SampleConversation, importance: Int) {
+        MountainModel.addLabeledExample(.init(transcript: convo.transcript, importance: importance))
+        withAnimation(.cardRated) {
+            batch.removeAll { $0.id == convo.id }
+        }
+        if batch.isEmpty {
+            Task { _ = await MountainModel.refineProfile() }
+        }
+    }
+}
+
+// MARK: - Page 5: Getting around (Rooms & Spaces)
 private struct RoomsSpacesPage: View {
     var body: some View {
         OnboardingPage {
@@ -233,7 +345,7 @@ private struct RoomsSpacesPage: View {
     }
 }
 
-// MARK: - Page 4: What Matrix is (the open network)
+// MARK: - Page 6: What Matrix is (the open network)
 private struct MatrixNetworkPage: View {
     var body: some View {
         OnboardingPage {
@@ -266,7 +378,7 @@ private struct MatrixNetworkPage: View {
     }
 }
 
-// MARK: - Page 5: "breaking apart" MXIDs
+// MARK: - Page 7: "breaking apart" MXIDs
 private struct MatrixIDPage: View {
     var body: some View {
         OnboardingPage {

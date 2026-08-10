@@ -82,8 +82,7 @@ struct MountainView: View {
         }, onOpen: { summary in
             path.append(summary.id)
         }) { summary, isFocused, onOpen in
-            MountainCardCell(room: summary, score: model.score(for: summary.id),
-                             breakdown: model.breakdowns[summary.id],
+            MountainCardCell(room: summary, breakdown: model.breakdowns[summary.id],
                              isFocused: isFocused, onOpen: onOpen)
         }
         .frame(maxHeight: .infinity, alignment: .top)

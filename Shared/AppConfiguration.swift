@@ -16,20 +16,14 @@ nonisolated enum AppConfiguration {
     static let defaults = UserDefaults(suiteName: appGroup) ?? .standard
 
     enum Push {
-        // Single-level subdomain: Cloudflare's universal certificate doesn't
-        // cover *.crux.joshuarocks.me, and TLS fails before the request is made.
         static let gatewayURL = "https://push-crux.joshuarocks.me/_matrix/push/v1/notify"
 
-        /// Xcode builds get sandbox APNs tokens and TestFlight gets production
-        /// ones; a single push gateway app can't serve both.
         #if DEBUG
         static let appId = "me.joshuarocks.crux.ios.dev"
         #else
         static let appId = "me.joshuarocks.crux.ios.prod"
         #endif
 
-        /// `mutable-content` is what lets the extension run at all; the alert is
-        /// only ever seen if it fails.
         static let defaultPayload = #"{"aps":{"mutable-content":1,"alert":{"loc-key":"Notification","loc-args":[]}}}"#
 
         static let messageCategory = "me.joshuarocks.crux.message"
@@ -52,8 +46,27 @@ nonisolated enum AppConfiguration {
             AppConfiguration.defaults.object(forKey: timeSensitiveMentionsKey) as? Bool ?? true
         }
 
-        /// Keys Sygnal puts in the payload when the pusher format is event-id-only.
         static let roomIdKey = "room_id"
         static let eventIdKey = "event_id"
+    }
+
+
+    enum Mountain {
+        static let mentionWeightKey = "mountain.weight.mention"
+        static let favoriteWeightKey = "mountain.weight.favorite"
+        static let directMessagesWeightKey = "mountain.weight.directMessages"
+        static let groupChatsWeightKey = "mountain.weight.groupChats"
+        static let lowPriorityWeightKey = "mountain.weight.lowPriority"
+        static let toneWeightKey = "mountain.weight.tone"
+        static let aiEnabledKey = "mountain.ai.enabled"
+        /// Raw input to `refineProfile()`, not read by scoring runs
+        static let personalNotesKey = "mountain.personalNotes"
+        /// JSON-encoded `[MountainModel.LabeledExample]
+        static let labeledExamplesKey = "mountain.labeledExamples"
+        static let learnedProfileKey = "mountain.learnedProfile"
+
+        static var aiEnabled: Bool {
+            defaults.object(forKey: aiEnabledKey) as? Bool ?? true
+        }
     }
 }

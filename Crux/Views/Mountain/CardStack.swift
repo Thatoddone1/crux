@@ -254,7 +254,7 @@ private let stackDemos = [
         VStack(alignment: .leading, spacing: 8) {
             MountainCardHeader(roomName: room.name, avatarUrl: nil, unreadCount: 0, isFavorite: false,
                                isDirect: true, isLowPriority: false, notification: nil, isMentioned: false,
-                               score: 0, breakdown: nil, isFocused: isFocused, onOpen: onOpen)
+                               breakdown: nil, isFocused: isFocused, onOpen: onOpen)
             MountainCard(messages: room.messages, isFocused: isFocused, onSend: { _ in },
                          composerFocus: $focus)
         }

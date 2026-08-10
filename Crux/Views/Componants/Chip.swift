@@ -46,6 +46,7 @@ struct Chip: View {
         /// name", a bell for "this is how the room notifies you" — since
         /// "Mentioned" and "Mentions Only" otherwise read as the same thing.
         static let mentioned = Chip(icon: "at", label: "Mentioned", color: .red)
+        static let urgent = Chip(icon: "flame.fill", label: "Urgent", color: .orange)
         static let mentionsOnly = Chip(icon: "bell.badge.fill", label: "Mentions Only", color: .orange)
         static let allMessages = Chip(icon: "bell.fill", label: "All Messages", color: .teal)
 
@@ -69,6 +70,7 @@ struct RoomChips: View {
     /// How the room notifies, when that's worth showing. See
     /// `RoomModel.notificationLabel` for what "worth showing" means.
     var notification: RoomModel.NotificationLabel?
+    var isUrgent = false
 
     var body: some View {
         //default to smaller view if it doesnt fit
@@ -83,6 +85,7 @@ struct RoomChips: View {
             (isDirect ? Chip.Presets.direct : Chip.Presets.group).showingLabel(showsLabels)
             if isMentioned { Chip.Presets.mentioned.showingLabel(showsLabels) }
             if isFavorite { Chip.Presets.favorite.showingLabel(showsLabels) }
+            if isUrgent { Chip.Presets.urgent.showingLabel(showsLabels) }
             if isLowPriority { Chip.Presets.lowPriority.showingLabel(showsLabels) }
             if let notification {
                 Chip.Presets.notification(notification).showingLabel(showsLabels)

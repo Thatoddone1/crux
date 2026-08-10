@@ -5,9 +5,8 @@
 
 import SwiftUI
 
-/// The glass pill that floats above a `MountainCard`: avatar, room name, and a
-/// row of chips that show why the deck sorted it here. Tapping the name opens
-/// the room; tapping the score explains it.
+/// The glass pill above a `MountainCard`: avatar, room name, and chips
+/// explaining why the deck sorted it here.
 struct MountainCardHeader: View {
     let roomName: String
     let avatarUrl: String?
@@ -17,7 +16,6 @@ struct MountainCardHeader: View {
     let isLowPriority: Bool
     let notification: RoomModel.NotificationLabel?
     let isMentioned: Bool
-    let score: Int
     let breakdown: MountainModel.ScoreBreakdown?
     var isFocused: Bool = true
     var onOpen: (() -> Void)? = nil
@@ -38,104 +36,148 @@ struct MountainCardHeader: View {
                 }
             }
             HStack(spacing: 6) {
-                RoomChips(isMentioned: isMentioned, isFavorite: isFavorite, isDirect: isDirect,
-                          isLowPriority: isLowPriority, notification: notification)
+                RoomChips(isMentioned: isMentioned && (breakdown?.mention ?? 0) != 0,
+                          isFavorite: isFavorite && (breakdown?.favorite ?? 0) != 0,
+                          isDirect: isDirect,
+                          isLowPriority: isLowPriority && (breakdown?.lowPriority ?? 0) != 0,
+                          notification: notification,
+                          isUrgent: (breakdown?.tone ?? 0) >= 20)
                 Spacer()
-                ScoreChip(score: score, breakdown: breakdown, isInteractive: isFocused)
+                PriorityChip(isMentioned: isMentioned, isFavorite: isFavorite, isDirect: isDirect,
+                             isLowPriority: isLowPriority, breakdown: breakdown, isInteractive: isFocused)
             }
         }
         .padding(.horizontal)
         .padding(.vertical, 12)
         .glassEffect(isFocused ? .regular.interactive() : .regular, in: shape)
-        .padding(.horizontal)   // matches MountainCard's outer padding, so widths line up
+        .padding(.horizontal)
         .contentShape(.rect)
         .onTapGesture { onOpen?() }
     }
 }
 
-/// The score badge. Only the focused card's is tappable — a peeking neighbour
-/// is partly offscreen, so its popover would anchor somewhere wrong.
-private struct ScoreChip: View {
-    let score: Int
+
+private struct PriorityChip: View {
+    let isMentioned: Bool
+    let isFavorite: Bool
+    let isDirect: Bool
+    let isLowPriority: Bool
     let breakdown: MountainModel.ScoreBreakdown?
     let isInteractive: Bool
     @State private var showBreakdown = false
 
     var body: some View {
-        Group {
-            if isInteractive, let breakdown {
-                Button { showBreakdown = true } label: { label }
-                    .buttonStyle(.plain)
-                    .popover(isPresented: $showBreakdown, arrowEdge: .top) {
-                        ScoreBreakdownView(breakdown: breakdown)
-                            .presentationCompactAdaptation(.popover)
-                    }
-            } else {
-                label
-            }
+        if isInteractive, let breakdown {
+            Button { showBreakdown = true } label: { chip(for: breakdown) }
+                .buttonStyle(.plain)
+                .popover(isPresented: $showBreakdown, arrowEdge: .top) {
+                    ScoreBreakdownView(isMentioned: isMentioned, isFavorite: isFavorite, isDirect: isDirect,
+                                       isLowPriority: isLowPriority, breakdown: breakdown)
+                        .presentationCompactAdaptation(.popover)
+                }
+        } else if let breakdown {
+            chip(for: breakdown)
+        } else {
+            Image(systemName: "info.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(6)
+                .background(.quaternary, in: .circle)
         }
     }
 
-    private var label: some View {
-        HStack(spacing: 3) {
-            Text(score.description).fontWeight(.bold)
-            Text("/100").foregroundStyle(.secondary)
-            if isInteractive {
-                Image(systemName: "info.circle").font(.caption2)
-            }
-        }
-        .font(.caption)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .foregroundStyle(color)
-        .background(color.opacity(0.18), in: .capsule)
+    private func chip(for breakdown: MountainModel.ScoreBreakdown) -> some View {
+        let tint = Self.color(forTotal: breakdown.total)
+        return Text(MountainModel.priorityLabel(forTotal: breakdown.total))
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .glassEffect(.regular.tint(tint.opacity(0.2)), in: .capsule)
     }
 
-    /// Bands off the actual peak/slope cutoff, so the color says roughly where
-    /// a card landed.
-    private var color: Color {
-        switch score {
-        case 70...100: .red
-        case MountainModel.peakThreshold..<70: .orange
-        case 30..<MountainModel.peakThreshold: .yellow
-        default: .green
+    private static func color(forTotal total: Int) -> Color {
+        switch total {
+        case ..<25: .gray
+        case ..<MountainModel.peakThreshold: .blue
+        case ..<75: .orange
+        default: .red
         }
     }
 }
 
 private struct ScoreBreakdownView: View {
+    let isMentioned: Bool
+    let isFavorite: Bool
+    let isDirect: Bool
+    let isLowPriority: Bool
     let breakdown: MountainModel.ScoreBreakdown
+
+    private struct InfluenceLine: Identifiable {
+        let id: String
+        let symbol: String
+        let text: String
+        let boosts: Bool
+    }
+
+    private var lines: [InfluenceLine] {
+        var out: [InfluenceLine] = []
+        if isMentioned, breakdown.mention != 0 {
+            out.append(.init(id: MountainSignal.mention.id, symbol: MountainSignal.mention.symbol,
+                              text: "Boosted \(magnitude(breakdown.mention, of: 40)) for \(MountainSignal.mention.reason)", boosts: true))
+        }
+        if isFavorite, breakdown.favorite != 0 {
+            out.append(.init(id: MountainSignal.favorite.id, symbol: MountainSignal.favorite.symbol,
+                              text: "Boosted \(magnitude(breakdown.favorite, of: 30)) for \(MountainSignal.favorite.reason)", boosts: true))
+        }
+        if breakdown.directness != 0 {
+            let signal: MountainSignal = isDirect ? .directMessages : .groupChats
+            let boosts = breakdown.directness > 0
+            let verb = boosts ? "Boosted" : "Buried"
+            out.append(.init(id: signal.id, symbol: signal.symbol,
+                              text: "\(verb) \(magnitude(breakdown.directness, of: 10)) for \(signal.reason)", boosts: boosts))
+        }
+        if isLowPriority, breakdown.lowPriority != 0 {
+            out.append(.init(id: MountainSignal.lowPriority.id, symbol: MountainSignal.lowPriority.symbol,
+                              text: "Buried \(magnitude(breakdown.lowPriority, of: 60)) for \(MountainSignal.lowPriority.reason)", boosts: false))
+        }
+        if let rawTone = breakdown.rawTone, breakdown.tone != 0 {
+            out.append(.init(id: MountainSignal.tone.id, symbol: MountainSignal.tone.symbol,
+                              text: "AI read this as \(MountainModel.urgencyLabel(forRawScore: rawTone).lowercased())", boosts: breakdown.tone > 0))
+        }
+        return out
+    }
+
+    private func magnitude(_ contribution: Int, of base: Int) -> String {
+        switch min(abs(Double(contribution)) / (Double(base) * 1.6), 1) {
+        case ..<0.4: "a little"
+        case ..<0.9: "some"
+        default: "a lot"
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Priority score").font(.subheadline.weight(.bold))
-            row("Mention", breakdown.mention)
-            row(breakdown.directness >= 0 ? "Direct message" : "Group chat", breakdown.directness)
-            row("Favorite", breakdown.favorite)
-            row("Low priority", breakdown.lowPriority)
-            row("Tone (AI)", breakdown.tone)
-            Divider()
-            HStack {
-                Text("Total").fontWeight(.semibold)
-                Spacer()
-                Text("\(breakdown.total)/100").fontWeight(.bold)
+            Text("What moved this card").font(.subheadline.weight(.bold))
+            if lines.isEmpty {
+                Text("Nothing's pushing this one up or down right now.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(lines) { line in
+                    Label {
+                        Text(line.text).font(.caption)
+                    } icon: {
+                        Image(systemName: line.symbol)
+                            .foregroundStyle(line.boosts ? .green : .red)
+                    }
+                }
             }
         }
         .padding()
-        .frame(width: 230)
-    }
-
-    private func row(_ label: String, _ value: Int) -> some View {
-        HStack {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Spacer()
-            Text(value >= 0 ? "+\(value)" : "\(value)")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(value > 0 ? .green : (value < 0 ? .red : .secondary))
-        }
+        .frame(width: 250)
     }
 }
-
 
 #if DEBUG
 #Preview(traits: .sizeThatFitsLayout) {
@@ -149,8 +191,7 @@ private struct ScoreBreakdownView: View {
             isLowPriority: false,
             notification: nil,
             isMentioned: true,
-            score: 82,
-            breakdown: .init(mention: 40, favorite: 30, directness: -10, lowPriority: 0, tone: 22),
+            breakdown: .init(mention: 40, favorite: 30, directness: -10, lowPriority: 0, tone: 22, rawTone: 22),
             onOpen: {}
         )
         MountainCardHeader(
@@ -162,8 +203,7 @@ private struct ScoreBreakdownView: View {
             isLowPriority: true,
             notification: .muted,
             isMentioned: false,
-            score: 12,
-            breakdown: .init(mention: 0, favorite: 0, directness: 10, lowPriority: -60, tone: 8),
+            breakdown: .init(mention: 0, favorite: 0, directness: 10, lowPriority: -60, tone: 8, rawTone: 8),
             onOpen: {}
         )
     }
