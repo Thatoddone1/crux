@@ -36,12 +36,60 @@ struct ContentView: View {
                     }
                 }
                 .environment(session)
-                // A tapped notification waits here until there's a session to open it with.
                 .task(id: router.pendingRoomId) { router.openPendingRoom() }
+                .task(id: router.pendingCallRoomId) {
+                    guard let roomId = router.consumePendingCall() else { return }
+                    session.callViewModel.joinCall(roomId: roomId)
+                }
                 .task { await push.requestAuthorizationIfNeeded() }
+                .overlay(alignment: .top) { callActivityBanner(router: router, session: session) }
             }
         }
         .task { await matrix.restoreSession() }
+    }
+}
+
+///call started banner across the entire app
+@ViewBuilder
+private func callActivityBanner(router: AppRouter, session: UserSession) -> some View {
+    if let alert = CallActivityCenter.shared.alert,
+       alert.roomId != router.visibleRoomId,
+       alert.roomId != session.callViewModel.activeRoomId {
+        HStack(spacing: 12) {
+            Image(systemName: "phone.fill")
+                .foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Call in \(alert.roomName)")
+                    .font(.subheadline.weight(.semibold))
+                Text("Tap to join")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Join") {
+                router.openCall(roomId: alert.roomId)
+                CallActivityCenter.shared.dismiss()
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+        }
+        .padding(12)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            router.openCall(roomId: alert.roomId)
+            CallActivityCenter.shared.dismiss()
+        }
+        .task(id: alert.id) {
+            try? await Task.sleep(for: .seconds(12))
+            if CallActivityCenter.shared.alert?.id == alert.id {
+                CallActivityCenter.shared.dismiss()
+            }
+        }
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .animation(.default, value: alert.id)
     }
 }
 

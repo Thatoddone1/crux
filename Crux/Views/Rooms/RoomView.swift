@@ -102,6 +102,18 @@ struct RoomView: View {
                 }
                 .buttonStyle(.glass)
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    session.callViewModel.joinCall(roomId: roomId)
+                } label: {
+                    if details?.hasActiveCall == true {
+                        Image(systemName: "phone.connection.fill")
+                            .foregroundStyle(.green)
+                    } else {
+                        Image(systemName: "video.fill")
+                    }
+                }
+            }
         }
         .openRoom(session, roomId: roomId, into: $details)
         .task(id: details?.id) { await details?.loadMembers() }
@@ -110,6 +122,9 @@ struct RoomView: View {
         .onDisappear { if router.visibleRoomId == roomId { router.visibleRoomId = nil } }
         .sheet(item: $profileTarget) { target in
             profileSheet(for: target)
+        }
+        .fullScreenCover(isPresented: Bindable(session.callViewModel).isPresenting) {
+            CallView(viewModel: session.callViewModel)
         }
         .sheet(isPresented: $showRoomSettings) {
             if let details {

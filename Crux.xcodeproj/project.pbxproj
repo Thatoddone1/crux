@@ -15,6 +15,7 @@
 		6A8C96183012C3B0002FD706 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 6A8C96173012C3B0002FD706 /* README.md */; };
 		6AAA000D3020000D000AAAAD /* MatrixRustSDK in Frameworks */ = {isa = PBXBuildFile; productRef = 6AAA000C3020000C000AAAAC /* MatrixRustSDK */; };
 		6AAA000F3020000F000AAAAF /* CruxNSE.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 6AAA000530200005000AAAA5 /* CruxNSE.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E13BD22349D559494A2C57B1 /* LiveKit in Frameworks */ = {isa = PBXBuildFile; productRef = 293A213BE18B2B29A2C0BE72 /* LiveKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -106,6 +107,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6A4FEA1F30000B5B00849557 /* MatrixRustSDK in Frameworks */,
+				E13BD22349D559494A2C57B1 /* LiveKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -184,6 +186,7 @@
 			name = Crux;
 			packageProductDependencies = (
 				6A4FEA1E30000B5B00849557 /* MatrixRustSDK */,
+				293A213BE18B2B29A2C0BE72 /* LiveKit */,
 			);
 			productName = Crux;
 			productReference = 6ACF62A22FFD725500CE8E5B /* Crux.app */;
@@ -218,6 +221,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				6A4FEA1D30000B5B00849557 /* XCRemoteSwiftPackageReference "matrix-rust-components-swift" */,
+				A7CBD189D44AD53D1D475957 /* XCRemoteSwiftPackageReference "client-sdk-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 6ACF62A32FFD725500CE8E5B /* Products */;
@@ -471,6 +475,8 @@
 				INFOPLIST_FILE = Crux/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Crux;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used for video in calls.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used for audio in calls.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -511,6 +517,8 @@
 				INFOPLIST_FILE = Crux/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Crux;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Used for video in calls.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Used for audio in calls.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -578,9 +586,22 @@
 				minimumVersion = 26.6.6;
 			};
 		};
+		A7CBD189D44AD53D1D475957 /* XCRemoteSwiftPackageReference "client-sdk-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/livekit/client-sdk-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		293A213BE18B2B29A2C0BE72 /* LiveKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A7CBD189D44AD53D1D475957 /* XCRemoteSwiftPackageReference "client-sdk-swift" */;
+			productName = LiveKit;
+		};
 		6A4FEA1E30000B5B00849557 /* MatrixRustSDK */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 6A4FEA1D30000B5B00849557 /* XCRemoteSwiftPackageReference "matrix-rust-components-swift" */;

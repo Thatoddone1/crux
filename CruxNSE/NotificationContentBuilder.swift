@@ -7,6 +7,9 @@ import Intents
 import MatrixRustSDK
 import UIKit
 import UserNotifications
+import os
+
+private let logger = Logger(subsystem: "me.joshuarocks.crux", category: "NotificationContentBuilder")
 
 /// Turns a decrypted `NotificationItem` into the notification iOS shows.
 enum NotificationContentBuilder {
@@ -18,6 +21,10 @@ enum NotificationContentBuilder {
                         eventId: String,
                         badge: NSNumber?,
                         client: Client) async -> UNNotificationContent {
+        if let call = incomingCall(in: item) {
+            return await callContent(call, item: item, roomId: roomId, eventId: eventId, client: client)
+        }
+
         let content = UNMutableNotificationContent()
         let senderName = item.senderInfo.displayName ?? senderId(of: item)
 
@@ -88,6 +95,68 @@ enum NotificationContentBuilder {
               let image = await MediaLoader.shared.avatar(for: url, client: client, pixelSize: 128),
               let data = image.pngData() else { return nil }
         return INImage(imageData: data)
+    }
+
+    // MARK: - Calls
+
+    private struct IncomingCall {
+        let notificationType: RtcNotificationType
+        let intent: RtcCallIntent?
+    }
+
+    
+    private static func incomingCall(in item: NotificationItem) -> IncomingCall? {
+        guard case .timeline(let event) = item.event,
+              case .messageLike(let messageContent)? = try? event.content(),
+              case .rtcNotification(let notificationType, _, let callIntent) = messageContent
+        else { return nil }
+        return IncomingCall(notificationType: notificationType, intent: callIntent)
+    }
+
+    private static func callContent(_ call: IncomingCall,
+                                    item: NotificationItem,
+                                    roomId: String,
+                                    eventId: String,
+                                    client: Client) async -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        let callerName = item.senderInfo.displayName ?? senderId(of: item)
+        let hasVideo = call.intent != .audio
+
+        content.title = "\(callerName) is calling"
+        if !item.roomInfo.isDm {
+            content.subtitle = item.roomInfo.displayName
+        }
+        content.body = hasVideo ? "Video call" : "Audio call"
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        content.threadIdentifier = roomId
+        content.categoryIdentifier = AppConfiguration.Push.callCategory
+        content.userInfo = [AppConfiguration.Push.roomIdKey: roomId,
+                            AppConfiguration.Push.eventIdKey: eventId]
+
+        if let attachment = await avatarAttachment(for: item, client: client) {
+            content.attachments = [attachment]
+        }
+
+        logger.info("Built call notification for event \(eventId, privacy: .public) in room \(roomId, privacy: .public)")
+
+        return content
+    }
+
+    private static func avatarAttachment(for item: NotificationItem, client: Client) async -> UNNotificationAttachment? {
+        guard let url = item.senderInfo.avatarUrl,
+              let image = await MediaLoader.shared.avatar(for: url, client: client, pixelSize: 128),
+              let data = image.pngData()
+        else { return nil }
+
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
+        do {
+            try data.write(to: fileURL)
+            return try UNNotificationAttachment(identifier: "avatar", url: fileURL, options: nil)
+        } catch {
+            logger.error("Couldn't attach caller avatar: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 
     private static func senderId(of item: NotificationItem) -> String {
