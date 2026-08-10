@@ -247,13 +247,19 @@ final class MatrixService {
     }
 
     // MARK: - Notification actions
-
+    // Should probably find a bettter way to combine this with the existing timeline stuff, but go figure
+    
+    
     func sendMessage(_ markdown: String, in roomId: String) async {
         await withRestoredSession { try await $0.sendMessage(markdown, in: roomId) }
     }
 
     func react(_ key: String, toEvent eventId: String, in roomId: String) async {
         await withRestoredSession { try await $0.react(key, toEvent: eventId, in: roomId) }
+    }
+
+    func declineCall(rtcNotificationEventId eventId: String, in roomId: String) async {
+        await withRestoredSession { try await $0.declineCall(rtcNotificationEventId: eventId, in: roomId) }
     }
 
     /// Notification actions can arrive before there is any UI, so the session

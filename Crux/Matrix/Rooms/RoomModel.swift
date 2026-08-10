@@ -6,6 +6,7 @@
 import Foundation
 import MatrixRustSDK
 import UIKit
+import UserNotifications
 
 ///All details about a specific room.
 @Observable
@@ -89,7 +90,7 @@ final class RoomModel: Identifiable {
         self.fallbackHeroes = room.heroes()
     }
 
-    // MARK: Display values (prefer live `info`, fall back to the init snapshot)
+    // MARK: Display values
 
     var name: String { nameOverride ?? info?.displayName ?? fallbackName }
     var avatarUrl: String? { info?.avatarUrl ?? fallbackAvatarUrl ?? heroes.first?.avatarUrl }
@@ -117,6 +118,9 @@ final class RoomModel: Identifiable {
     var isFavorite: Bool { info?.isFavourite ?? false }  // British spelling follows the SDK's
     var isLowPriority: Bool { info?.isLowPriority ?? false }
     var isEncrypted: Bool { info?.encryptionState == .encrypted }
+
+    var hasActiveCall: Bool { info?.hasRoomCall ?? false }
+    var activeCallParticipants: [String] { info?.activeRoomCallParticipants ?? [] }
 
     /// Whether we've joined this room or are only invited to it. Invites live in the same list but can't be entered until accepted.
     var membership: Membership { info?.membership ?? room.membership() }
@@ -183,10 +187,29 @@ final class RoomModel: Identifiable {
     }
 
     private func received(_ new: RoomInfo) {
+        let wasActive = info?.hasRoomCall ?? false
         info = new
         nameOverride = nil
         topicOverride = nil
         refreshLatestMessage()
+
+        if new.hasRoomCall, !wasActive {
+            CallActivityCenter.shared.announce(roomId: id, roomName: name)
+        }
+        //just to clear notifications
+        if new.hasRoomCall == false {
+            Task { await Self.clearCallNotification(roomId: id) }
+        }
+    }
+
+    private static func clearCallNotification(roomId: String) async {
+        let center = UNUserNotificationCenter.current()
+        let stale = await center.deliveredNotifications()
+            .filter { $0.request.content.categoryIdentifier == AppConfiguration.Push.callCategory
+                      && $0.request.content.threadIdentifier == roomId }
+            .map(\.request.identifier)
+        guard !stale.isEmpty else { return }
+        center.removeDeliveredNotifications(withIdentifiers: stale)
     }
 
     ///loades member list (in chunks of 500)

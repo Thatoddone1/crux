@@ -27,6 +27,7 @@ final class UserSession {
     let spaces: SpaceListModel
     let verification: VerificationModel
     let mountain = MountainModel()
+    var callViewModel: CallViewModel!
 
     /// The signed-in user's own display name, for menus etc.
     private(set) var displayName: String?
@@ -45,6 +46,7 @@ final class UserSession {
         roomList = RoomListModel(service: roomListService, store: rooms)
         spaces = SpaceListModel(service: await client.spaceService(), roomListService: roomListService)
         verification = VerificationModel(client: client)
+        callViewModel = CallViewModel(session: self)
     }
 
     /// Starts syncing with the homeserver and populating the room list, amoung other things
@@ -119,6 +121,12 @@ final class UserSession {
     func react(_ key: String, toEvent eventId: String, in roomId: String) async throws {
         let timeline = try await notificationTimeline(for: roomId)
         _ = try await timeline.toggleReaction(itemId: .eventId(eventId: eventId), key: key)
+    }
+
+    /// Signals a decline for the notification's "Decline" action.
+    func declineCall(rtcNotificationEventId eventId: String, in roomId: String) async throws {
+        guard let matrixRoom = try client.getRoom(roomId: roomId) else { throw RoomLookupError.notFound }
+        try await matrixRoom.declineCall(rtcNotificationEventId: eventId)
     }
 
     private func notificationTimeline(for roomId: String) async throws -> Timeline {

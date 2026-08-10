@@ -52,6 +52,11 @@ struct RoomListView: View {
                     .padding(),
                 alignment: .bottomTrailing
             )
+            
+            .overlay(
+                SettingsButton(),
+                alignment: .topTrailing
+            )
             .navigationDestination(for: RoomListRoute.self) { route in
                 switch route {
                 case .newRoom:
@@ -59,13 +64,9 @@ struct RoomListView: View {
                 case .room(let id):
                     RoomView(roomId: id)
                 }
-                
+
             }
         }
-        .overlay (
-            SettingsButton(),
-            alignment: .topTrailing
-        )
     }
 }
 

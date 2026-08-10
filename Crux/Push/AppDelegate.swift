@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories([Self.messageCategory])
+        center.setNotificationCategories([Self.messageCategory, Self.callCategory])
 
         Task { await push.refresh() }
         return true
@@ -50,6 +50,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                                       intentIdentifiers: [],
                                       options: [])
     }
+
+    private static var callCategory: UNNotificationCategory {
+        let join = UNNotificationAction(identifier: AppConfiguration.Push.joinCallAction,
+                                        title: "Join",
+                                        options: [.foreground])
+        let decline = UNNotificationAction(identifier: AppConfiguration.Push.declineCallAction,
+                                           title: "Decline",
+                                           options: [.destructive])
+        return UNNotificationCategory(identifier: AppConfiguration.Push.callCategory,
+                                      actions: [join, decline],
+                                      intentIdentifiers: [],
+                                      options: [.customDismissAction])
+    }
 }
 
 extension AppDelegate: UNUserNotificationCenterDelegate {
@@ -68,9 +81,19 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         guard let roomId = userInfo[AppConfiguration.Push.roomIdKey] as? String else { return }
         let eventId = userInfo[AppConfiguration.Push.eventIdKey] as? String
 
+        let isCall = response.notification.request.content.categoryIdentifier == AppConfiguration.Push.callCategory
+
         switch response.actionIdentifier {
-        case UNNotificationDefaultActionIdentifier:
-            router.open(roomId: roomId)
+        case UNNotificationDefaultActionIdentifier, AppConfiguration.Push.joinCallAction:
+            if isCall {
+                router.openCall(roomId: roomId)
+            } else {
+                router.open(roomId: roomId)
+            }
+
+        case AppConfiguration.Push.declineCallAction:
+            guard let eventId else { return }
+            await inBackground { await self.matrix.declineCall(rtcNotificationEventId: eventId, in: roomId) }
 
         case AppConfiguration.Push.replyAction:
             guard let reply = response as? UNTextInputNotificationResponse else { return }

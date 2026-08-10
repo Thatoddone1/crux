@@ -35,6 +35,10 @@ nonisolated enum AppConfiguration {
         static let messageCategory = "me.joshuarocks.crux.message"
         static let replyAction = "me.joshuarocks.crux.reply"
 
+        static let callCategory = "me.joshuarocks.crux.call"
+        static let joinCallAction = "me.joshuarocks.crux.call.join"
+        static let declineCallAction = "me.joshuarocks.crux.call.decline"
+
 
         private static let reactionActionPrefix = "me.joshuarocks.crux.react."
 

@@ -310,6 +310,8 @@ final class TimelineModel {
         case .unableToDecrypt: "Unable to decrypt"
         case .poll(let question, _, _, _, _, _, _): "Poll: \(question)"
         case .liveLocation: "Live location"
+        case .other(.rtcNotification): "Started a call"
+        case .other(.rtcDecline): "Declined the call"
         case .other(let eventType): "Unsupported message (\(Self.label(for: eventType)))"
         }
     }
@@ -331,6 +333,11 @@ final class TimelineModel {
         case .liveLocation:
             return Notice(icon: "location", title: "Live location",
                           detail: "Live location sharing isn't supported in Crux yet.")
+        case .other(.rtcNotification):
+            return Notice(icon: "phone.fill", title: "Started a call",
+                          detail: "Click the call button at the top of this room to join.")
+        case .other(.rtcDecline):
+            return Notice(icon: "phone.down.fill", title: "Declined the call", detail: "")
         case .other(let eventType):
             return Notice(icon: "questionmark.square", title: "Unsupported message",
                           detail: "Crux doesn't know how to show this yet (\(Self.label(for: eventType))).")
