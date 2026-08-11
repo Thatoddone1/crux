@@ -79,8 +79,10 @@ struct SearchView: View {
             .sheet(item: $profileTarget) { target in
                 UserProfileView(userId: target.id, session: session)
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
+            }
         }
-        .overlay(SettingsButton(), alignment: .topTrailing)
     }
 
     @ViewBuilder

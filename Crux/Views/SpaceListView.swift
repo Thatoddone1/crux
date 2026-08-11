@@ -52,16 +52,14 @@ struct SpaceListView: View {
                     RoomView(roomId: id)
                 }
             }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
+            }
         }
-        .overlay (
-            SettingsButton(),
-            alignment: .topTrailing
-        )	
     }
 }
 
-/// The page for a single top-level space: its own children, expandable inline
-/// from here on down (SpaceNodeRow), matching the tree's natural recursion.
+/// The page for a single top-level space
 struct SpaceDetailView: View {
     let node: SpaceNode
 

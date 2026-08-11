@@ -67,28 +67,23 @@ final class RoomListModel {
         _ = controller?.setFilter(kind: .all(filters: filters))
     }
 
-    enum RoomFilter {
-        case all, invites, joined, favourites, unread, lowPriority
-        case category(RoomListFilterCategory)
-        case search(String)
+    
+    //used to filter the room list a bit more easily
+    enum RoomFilter: Hashable {
+        case all, invites, favourites, unread, lowPriority, people, rooms
 
-        var sdkKind: RoomListEntriesDynamicFilterKind {
+        func matches(_ room: RoomModel) -> Bool {
             switch self {
-            case .all: .none
-            case .invites: .invite
-            case .joined: .joined
-            case .favourites: .favourite
-            case .unread: .unread
-            case .lowPriority: .lowPriority
-            case .category(let category): .category(expect: category)
-            case .search(let query): .normalizedMatchRoomName(pattern: query)
+            case .all: true
+            case .invites: room.isInvite
+            case .favourites: room.isFavorite
+            case .unread: room.hasUnread
+            case .lowPriority: room.isLowPriority
+            case .people: room.isDirect
+            case .rooms: !room.isDirect
             }
         }
     }
-
-    /// Named apart from `setFilter(_:)`: `RoomFilter` and `RoomListEntriesDynamicFilterKind`
-    /// share case names like `.unread`/`.category`, so an overload would be ambiguous.
-    func applyFilter(_ filter: RoomFilter) { setFilter(filter.sdkKind) }
 
     private func apply(_ updates: [RoomListEntriesUpdate]) {
         for update in updates {

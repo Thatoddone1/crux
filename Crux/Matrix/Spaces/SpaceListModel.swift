@@ -13,9 +13,10 @@ final class SpaceListModel {
     private(set) var spaces: [SpaceRoom] = []
     private(set) var nodes: [SpaceNode] = []
 
-    /// A space we've been invited to but haven't joined. SpaceService only tracks
-    /// *joined* spaces, so these are sourced from the room list and shown at the
-    /// top of the Spaces tab with a Join button.
+    /// Bumped whenever the space graph changes, so observers relying on `orphaned(from:)` (whose cache just got invalidated) know to recompute.
+    private(set) var spaceGraphVersion = 0
+
+    /// A space we've been invited to but haven't joined
     struct Invite: Identifiable {
         let id: String
         let name: String
@@ -54,6 +55,9 @@ final class SpaceListModel {
                 guard let self else { return }
                 SpaceNode.applyDiff(updates, to: &self.spaces)
                 self.rebuildNodes()
+                // A joined space's child list may have changed, so any cached "does this room have a parent" answer could now be stale.
+                self.orphanCache.removeAll()
+                self.spaceGraphVersion += 1
             }
         }
         handle = await service.subscribeToTopLevelJoinedSpaces(listener: listener)

@@ -7,32 +7,60 @@
 
 import SwiftUI
 
-/// A small tinted capsule tagging one fact about a room.
+
 struct Chip: View {
     let icon: String
     let label: String
     let color: Color
-    /// Dropped when a row has more chips than fit; the glyph and tint still say
-    /// which one it is.
+    /// dropped when a row has more chips than fit
     var showsLabel = true
+    var isInteractive = false //glass control
+    var isSelected = false
+    var action: (() -> Void)? //action on tap
 
     var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: icon)
-                .imageScale(.small)
-            if showsLabel { Text(label) }
+        Group {
+            if let action {
+                Button(action: action) { content }
+                    .buttonStyle(.plain)
+            } else {
+                content
+            }
         }
-        .font(.caption2.weight(.semibold))
-        .foregroundStyle(color)
-        .padding(.horizontal, showsLabel ? 7 : 5)
-        .padding(.vertical, 3)
-        .glassEffect(.regular.tint(color.opacity(0.2)), in: .capsule)
         .fixedSize()
         .accessibilityLabel(label)
     }
 
+    @ViewBuilder
+    private var content: some View {
+        if isInteractive {
+            HStack(spacing: 5) {
+                Image(systemName: icon).imageScale(.medium)
+                if showsLabel { Text(label) }
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(isSelected ? Color.white : Color.primary)
+            .padding(.horizontal, showsLabel ? 12 : 8)
+            .padding(.vertical, 6)
+            .glassEffect(isSelected ? .regular.tint(color).interactive() : .regular.interactive(), in: .capsule)
+        } else {
+            HStack(spacing: 3) {
+                Image(systemName: icon).imageScale(.small)
+                if showsLabel { Text(label) }
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, showsLabel ? 7 : 5)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.2))
+            .background(.thinMaterial)
+            .clipShape(.capsule)
+        }
+    }
+
     func showingLabel(_ shows: Bool) -> Chip {
-        Chip(icon: icon, label: label, color: color, showsLabel: shows)
+        Chip(icon: icon, label: label, color: color, showsLabel: shows,
+             isInteractive: isInteractive, isSelected: isSelected, action: action)
     }
 
     enum Presets {
@@ -41,10 +69,7 @@ struct Chip: View {
         static let group = Chip(icon: "person.2.fill", label: "Group", color: .purple)
         static let direct = Chip(icon: "person.fill", label: "Direct", color: .blue)
         static let favorite = Chip(icon: "star.fill", label: "Favorite", color: .yellow)
-        /// Unread messages that mention you. Kept visually distinct from the
-        /// notification-setting chips below — `@` and red for "someone said your
-        /// name", a bell for "this is how the room notifies you" — since
-        /// "Mentioned" and "Mentions Only" otherwise read as the same thing.
+        /// Unread messages that mention you.
         static let mentioned = Chip(icon: "at", label: "Mentioned", color: .red)
         static let urgent = Chip(icon: "flame.fill", label: "Urgent", color: .orange)
         static let mentionsOnly = Chip(icon: "bell.badge.fill", label: "Mentions Only", color: .orange)
@@ -67,8 +92,7 @@ struct RoomChips: View {
     var isFavorite = false
     var isDirect = false
     var isLowPriority = false
-    /// How the room notifies, when that's worth showing. See
-    /// `RoomModel.notificationLabel` for what "worth showing" means.
+    /// room notificaiton settings
     var notification: RoomModel.NotificationLabel?
     var isUrgent = false
 
@@ -113,6 +137,7 @@ extension RoomChips {
         RoomChips(isMentioned: true, isDirect: true, notification: .muted)
         RoomChips(isLowPriority: true, notification: .mentionsOnly)
         RoomChips(isFavorite: true, notification: .allMessages)
+        Chip(icon: "star.fill", label: "Starred", color: .blue, isInteractive: true)
     }
     .padding()
 }

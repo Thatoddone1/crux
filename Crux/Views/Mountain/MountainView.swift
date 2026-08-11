@@ -35,7 +35,9 @@ struct MountainView: View {
     var body: some View {
         NavigationStack(path: $path) {
             content
-                .overlay(SettingsButton(), alignment: .topTrailing)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
+                }
                 .sensoryFeedback(.selection, trigger: expanded)
                 .navigationDestination(for: String.self) { roomId in
                     RoomView(roomId: roomId)

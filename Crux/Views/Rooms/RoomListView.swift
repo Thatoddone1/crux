@@ -16,11 +16,22 @@ struct RoomListView: View {
     /// The stack lives on the router so a notification tap can push onto it.
     @Environment(AppRouter.self) private var router
 
+    @State private var filter: RoomListModel.RoomFilter = .all
+    @AppStorage(AppConfiguration.RoomList.orphanedOnlyKey, store: AppConfiguration.defaults)
+    private var orphanedOnly = true
+
+    // don't want to change the list itself (that can cause issues elsewhere) so use this "displayed rooms" list
+    @State private var displayedRooms: [RoomModel] = []
+    @State private var refreshTask: Task<Void, Never>?
+
     var body: some View {
         @Bindable var router = router
 
+        
+        let filteredRooms = displayedRooms.filter(filter.matches)
+
         NavigationStack(path: $router.roomsPath) {
-            List(session.roomList.summaries) { room in
+            List(filteredRooms) { room in
                 Group {
                     if room.isInvite {
                         RoomInviteRow(room: room)
@@ -34,14 +45,24 @@ struct RoomListView: View {
                 .leaveSwipe(session, roomId: room.id, decline: room.isInvite)
             }
             .listStyle(.plain)
-            .navigationTitle("Rooms")
             .overlay {
-                if session.roomList.summaries.isEmpty {
-                    ContentUnavailableView("No Rooms Yet",
-                                           systemImage: "bubble.left.and.bubble.right",
-                                           description: Text("Go and join some rooms!"))
+                if filteredRooms.isEmpty {
+                    if session.roomList.summaries.isEmpty {
+                        ContentUnavailableView("No Rooms Yet",
+                                               systemImage: "bubble.left.and.bubble.right",
+                                               description: Text("Go and join some rooms!"))
+                    } else {
+                        ContentUnavailableView("No Rooms Match",
+                                               systemImage: "line.3.horizontal.decrease.circle",
+                                               description: Text("Try a different filter."))
+                    }
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                RoomFilterBar(selection: $filter)
+                    .padding(.vertical, 8)
+            }
+            .navigationTitle("Rooms")
             .overlay(
                 NavigationLink(value: RoomListRoute.newRoom) {
                     Image(systemName: "plus")
@@ -52,11 +73,9 @@ struct RoomListView: View {
                     .padding(),
                 alignment: .bottomTrailing
             )
-            
-            .overlay(
-                SettingsButton(),
-                alignment: .topTrailing
-            )
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) { SettingsButton() }
+            }
             .navigationDestination(for: RoomListRoute.self) { route in
                 switch route {
                 case .newRoom:
@@ -66,6 +85,25 @@ struct RoomListView: View {
                 }
 
             }
+        }
+        .onChange(of: session.roomList.summaries.map(\.id), initial: true) { _, _ in refreshDisplayedRooms() }
+        .onChange(of: orphanedOnly) { _, _ in refreshDisplayedRooms() }
+        .onChange(of: session.spaces.spaceGraphVersion) { _, _ in refreshDisplayedRooms() }
+    }
+
+    private func refreshDisplayedRooms() {
+        let summaries = session.roomList.summaries
+        guard orphanedOnly else {
+            refreshTask?.cancel()
+            displayedRooms = summaries
+            return
+        }
+        if displayedRooms.isEmpty { displayedRooms = summaries }
+        refreshTask?.cancel()
+        refreshTask = Task {
+            let orphaned = await session.spaces.orphaned(from: summaries)
+            guard !Task.isCancelled else { return }
+            displayedRooms = orphaned
         }
     }
 }

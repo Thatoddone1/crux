@@ -24,7 +24,6 @@ struct SettingsButton: View {
                         .clipShape(.circle)
                 } else {
                     Image(systemName: "gear")
-                        .padding()
                 }
             }
             .task {
@@ -32,7 +31,6 @@ struct SettingsButton: View {
                    profilePicture = await MediaLoader.shared.avatar(for: url, client: session.client)
                 }
             }
-            .padding()
             .popover(isPresented: $settingsIsPresented) {
                 SettingsView()
             }

@@ -26,6 +26,8 @@ struct SettingsView: View {
     
     @State var environment: String = "Loading...."
     @State private var showProfileSettings = false
+    @AppStorage(AppConfiguration.RoomList.orphanedOnlyKey, store: AppConfiguration.defaults)
+    private var orphanedOnly = true
 
     var body: some View {
         NavigationStack {
@@ -50,6 +52,11 @@ struct SettingsView: View {
                     NavigationLink("Notifications") {
                         NotificationSettingsView()
                     }
+                }
+                Section {
+                    Toggle("Hide Rooms Already In Spaces", isOn: $orphanedOnly)
+                } footer: {
+                    Text("Rooms already visible inside a space are hidden from your main room list, so it only shows rooms that aren't in any space.")
                 }
                 Section {
                     NavigationLink("Delete Account") {

@@ -73,4 +73,12 @@ nonisolated enum AppConfiguration {
             defaults.object(forKey: aiEnabledKey) as? Bool ?? true
         }
     }
+
+    enum RoomList {
+        static let orphanedOnlyKey = "roomList.orphanedOnly"
+
+        static var orphanedOnly: Bool {
+            defaults.object(forKey: orphanedOnlyKey) as? Bool ?? true
+        }
+    }
 }
