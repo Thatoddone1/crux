@@ -67,6 +67,11 @@ enum MatrixServiceError: LocalizedError {
     }
 }
 
+enum RoomLookupError: LocalizedError {
+    case notFound
+    var errorDescription: String? { "That room couldn't be found." }
+}
+
 ///handles interface between views and matrix-rust-SDK
 @Observable
 final class MatrixService {
@@ -248,26 +253,75 @@ final class MatrixService {
 
     // MARK: - Notification actions
     // Should probably find a bettter way to combine this with the existing timeline stuff, but go figure
-    
-    
+
+    ///without opening the room itself since sync is expensive
     func sendMessage(_ markdown: String, in roomId: String) async {
-        await withRestoredSession { try await $0.sendMessage(markdown, in: roomId) }
+        await withRestoredClient { client in
+            let timeline = try await Self.timeline(for: roomId, client: client)
+            _ = try await timeline.send(msg: messageEventContentFromMarkdown(md: markdown))
+        }
     }
 
     func react(_ key: String, toEvent eventId: String, in roomId: String) async {
-        await withRestoredSession { try await $0.react(key, toEvent: eventId, in: roomId) }
+        await withRestoredClient { client in
+            let timeline = try await Self.timeline(for: roomId, client: client)
+            _ = try await timeline.toggleReaction(itemId: .eventId(eventId: eventId), key: key)
+        }
     }
 
+    /// Signals a decline for the notification's "Decline" action.
     func declineCall(rtcNotificationEventId eventId: String, in roomId: String) async {
-        await withRestoredSession { try await $0.declineCall(rtcNotificationEventId: eventId, in: roomId) }
+        await withRestoredClient { client in
+            guard let matrixRoom = try client.getRoom(roomId: roomId) else { throw RoomLookupError.notFound }
+            try await matrixRoom.declineCall(rtcNotificationEventId: eventId)
+        }
     }
 
-    /// Notification actions can arrive before there is any UI, so the session
-    /// may still need restoring.
-    private func withRestoredSession(_ work: (UserSession) async throws -> Void) async {
-        await restoreSession()
+    private static func timeline(for roomId: String, client: Client) async throws -> Timeline {
+        guard let room = try client.getRoom(roomId: roomId) else { throw RoomLookupError.notFound }
+        return try await room.timeline()
+    }
+
+    ///just get a client and do something with it, then destroy it (pause) so that it doesn't get forced out by the system
+    private func withRestoredClient(_ work: (Client) async throws -> Void) async {
+        if case .signedIn(let session) = state {
+            try? await work(session.client)
+            return
+        }
+
+        guard let client = try? await restoreBareClient() else { return }
+        try? await work(client)
+        try? await client.pause()
+    }
+    
+    private func restoreBareClient() async throws -> Client {
+        guard let stored = try sessionStore.load() else { throw MatrixServiceError.signedOut }
+        SessionPaths.migrateLegacyStores(for: stored.sessionDirectory)
+        guard FileManager.default.fileExists(atPath: SessionPaths.dataDirectory(for: stored.sessionDirectory).path) else {
+            throw MatrixServiceError.signedOut
+        }
+
+        let client = try await clientBuilder(sessionDirectory: stored.sessionDirectory)
+            .homeserverUrl(url: stored.session.homeserverUrl)
+            .build()
+        try await client.restoreSession(session: stored.session)
+        await client.enableAllSendQueues(enable: true)
+        return client
+    }
+
+    func pauseForBackground() async {
         guard case .signedIn(let session) = state else { return }
-        try? await work(session)
+        // A call keeps signaling alive via the same sync loop; don't pause under it.
+        guard await !session.callViewModel.isPresenting else { return }
+        await session.stop()
+        try? await session.client.pause()
+    }
+
+    /// Undoes `pauseForBackground()`. Call from `applicationWillEnterForeground`.
+    func resumeFromForeground() async {
+        guard case .signedIn(let session) = state else { return }
+        try? await session.client.resume()
+        await session.start()
     }
 
     // MARK: - Private

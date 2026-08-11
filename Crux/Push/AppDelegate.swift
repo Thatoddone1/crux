@@ -28,6 +28,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         push.setDeviceToken(deviceToken)
     }
 
+    /// have to stop the matrix sync so the system doesn't force a stop at some point
+    func applicationDidEnterBackground(_ application: UIApplication) {
+        Task { await runWithBackgroundAssertion(name: "Pause Matrix sync") { await self.matrix.pauseForBackground() } }
+    }
+
+    func applicationWillEnterForeground(_ application: UIApplication) {
+        Task { await matrix.resumeFromForeground() }
+    }
+
+    private func runWithBackgroundAssertion(name: String, _ work: () async -> Void) async {
+        let task = UIApplication.shared.beginBackgroundTask(withName: name)
+        await work()
+        UIApplication.shared.endBackgroundTask(task)
+    }
+
     /// The actions the extension's notifications opt into. No action requires
     /// authentication, so all of them work straight from the lock screen.
     private static var messageCategory: UNNotificationCategory {
@@ -109,9 +124,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     /// An action wakes the app with no UI, and it may be killed as soon as this
     /// returns — the assertion buys enough time to queue the send.
     private func inBackground(_ work: () async -> Void) async {
-        let task = UIApplication.shared.beginBackgroundTask(withName: "Notification action")
-        await work()
-        UIApplication.shared.endBackgroundTask(task)
+        await runWithBackgroundAssertion(name: "Notification action", work)
     }
 
     private func roomId(in notification: UNNotification) -> String? {

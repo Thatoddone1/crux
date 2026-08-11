@@ -9,6 +9,7 @@ import MatrixRustSDK
 /// Top-level joined spaces (spaces with no joined parent — the SDK computes this for
 /// us), plus the ability to tell which rooms don't belong to any space at all.
 @Observable
+@MainActor
 final class SpaceListModel {
     private(set) var spaces: [SpaceRoom] = []
     private(set) var nodes: [SpaceNode] = []

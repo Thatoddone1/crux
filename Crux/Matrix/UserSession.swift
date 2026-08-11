@@ -11,11 +11,6 @@ enum RoomCreationError: LocalizedError {
     var errorDescription: String? { "Rooms need a name." }
 }
 
-enum RoomLookupError: LocalizedError {
-    case notFound
-    var errorDescription: String? { "That room couldn't be found." }
-}
-
 /// A signed-in Matrix session: the client, background sync and the room list.
 @Observable
 final class UserSession {
@@ -107,31 +102,6 @@ final class UserSession {
 
     func releaseRoom(_ roomId: String) {
         rooms.release(roomId)
-    }
-
-    /// Sends without opening the room, for the notification's reply action.
-    /// Goes through `client.getRoom` rather than the room list, which needs sync
-    /// to have run.
-    func sendMessage(_ markdown: String, in roomId: String) async throws {
-        let timeline = try await notificationTimeline(for: roomId)
-        _ = try await timeline.send(msg: messageEventContentFromMarkdown(md: markdown))
-    }
-
-    /// Reacts without opening the room, for the notification's reaction actions.
-    func react(_ key: String, toEvent eventId: String, in roomId: String) async throws {
-        let timeline = try await notificationTimeline(for: roomId)
-        _ = try await timeline.toggleReaction(itemId: .eventId(eventId: eventId), key: key)
-    }
-
-    /// Signals a decline for the notification's "Decline" action.
-    func declineCall(rtcNotificationEventId eventId: String, in roomId: String) async throws {
-        guard let matrixRoom = try client.getRoom(roomId: roomId) else { throw RoomLookupError.notFound }
-        try await matrixRoom.declineCall(rtcNotificationEventId: eventId)
-    }
-
-    private func notificationTimeline(for roomId: String) async throws -> Timeline {
-        guard let room = try client.getRoom(roomId: roomId) else { throw RoomLookupError.notFound }
-        return try await room.timeline()
     }
 
     /// Leaves a room or space; declines the invite if you're only invited.
