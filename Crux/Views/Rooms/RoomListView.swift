@@ -50,7 +50,7 @@ struct RoomListView: View {
                     if session.roomList.summaries.isEmpty {
                         ContentUnavailableView("No Rooms Yet",
                                                systemImage: "bubble.left.and.bubble.right",
-                                               description: Text("Go and join some rooms!"))
+                                               description: Text("Search to find people or rooms to join, or tap + to start a chat."))
                     } else {
                         ContentUnavailableView("No Rooms Match",
                                                systemImage: "line.3.horizontal.decrease.circle",

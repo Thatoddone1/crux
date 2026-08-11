@@ -9,6 +9,12 @@ struct RoomView: View {
     let roomId: String
     @Environment(UserSession.self) private var session
     @Environment(AppRouter.self) private var router
+    @Environment(PushModel.self) private var push
+
+    @AppStorage(AppConfiguration.Push.hasPrimedKey, store: AppConfiguration.defaults)
+    private var hasPrimedNotifications = false
+    @State private var showNotificationPrimer = false
+    @State private var primerTask: Task<Void, Never>?
 
     @State private var details: RoomModel? //all details about the room
     @State private var errorMessage: String?
@@ -118,8 +124,27 @@ struct RoomView: View {
         .openRoom(session, roomId: roomId, into: $details)
         .task(id: details?.id) { await details?.loadMembers() }
         // Suppresses notification banners for the room already on screen.
-        .onAppear { router.visibleRoomId = roomId }
-        .onDisappear { if router.visibleRoomId == roomId { router.visibleRoomId = nil } }
+        .onAppear {
+            router.visibleRoomId = roomId
+            primeNotificationsIfNeeded()
+        }
+        .onDisappear {
+            if router.visibleRoomId == roomId { router.visibleRoomId = nil }
+            primerTask?.cancel()
+        }
+        .sheet(isPresented: $showNotificationPrimer) {
+            NotificationPrimerView(
+                onEnable: {
+                    hasPrimedNotifications = true
+                    showNotificationPrimer = false
+                    Task { await push.requestAuthorizationIfNeeded() }
+                },
+                onNotNow: {
+                    hasPrimedNotifications = true
+                    showNotificationPrimer = false
+                }
+            )
+        }
         .sheet(item: $profileTarget) { target in
             profileSheet(for: target)
         }
@@ -160,9 +185,18 @@ struct RoomView: View {
         }
     }
     
+    /// first time a room is launched, as them
+    private func primeNotificationsIfNeeded() {
+        guard !hasPrimedNotifications else { return }
+        primerTask = Task {
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            showNotificationPrimer = true
+        }
+    }
+
     /// Tapping the title (or holding anywhere in the room) opens the room's
-    /// settings. DMs get there too — `RoomSettingsView` shows them its own
-    /// variant, with the other person's controls instead of a member list.
+    /// settings.
     private func openTitleAction() {
         guard details != nil else { return }
         showRoomSettings = true
@@ -180,9 +214,7 @@ struct RoomView: View {
         return message
     }
 
-    /// Scrolls to the message a reply answers and flashes it, so the landing is
-    /// legible. Older history may not be paginated in yet — say so rather than
-    /// doing nothing.
+    /// Scrolls to the message a reply answers and flashes it, so the landing is legible.
     private func jump(to eventId: String, using proxy: ScrollViewProxy) {
         guard let entryID = details?.timeline.entryID(forEvent: eventId) else {
             errorMessage = "That message hasn't loaded yet — scroll up to load more."

@@ -42,7 +42,7 @@ struct SearchView: View {
                 ForEach(model?.results ?? []) { result in
                     row(for: result)
                 }
-                if model?.isSearchingUsers == true {
+                if model?.isSearchingDirectory == true {
                     HStack {
                         Spacer()
                         ProgressView()
@@ -59,7 +59,7 @@ struct SearchView: View {
                 if searchText.isEmpty {
                     ContentUnavailableView("Search Crux", systemImage: "magnifyingglass",
                         description: Text("Find rooms and spaces, look up people, or paste a matrix.to link."))
-                } else if let model, model.results.isEmpty, !model.isSearchingUsers {
+                } else if let model, model.results.isEmpty, !model.isSearchingDirectory {
                     ContentUnavailableView.search(text: searchText)
                 }
             }
@@ -112,6 +112,17 @@ struct SearchView: View {
             }
             .tint(.primary)
             .disabled(joiningId != nil)
+        case .publicRoom(let room):
+            Button {
+                join(room.roomId)
+            } label: {
+                SearchResultRow(title: room.name ?? room.alias ?? room.roomId,
+                                subtitle: room.topic ?? memberCountText(room.joinedMembers),
+                                avatarUrl: room.avatarUrl, systemImage: "number",
+                                isWorking: joiningId == room.roomId)
+            }
+            .tint(.primary)
+            .disabled(joiningId != nil)
         }
     }
 
@@ -139,6 +150,10 @@ struct SearchView: View {
         }
         ///disable this row while joining
         .disabled(messagingId == user.userId)
+    }
+
+    private func memberCountText(_ count: UInt64) -> String {
+        "\(count) member\(count == 1 ? "" : "s")"
     }
 
     private func join(_ idOrAlias: String) {

@@ -39,7 +39,7 @@ struct SpaceListView: View {
             .overlay {
                 if session.spaces.nodes.isEmpty && session.spaces.invites.isEmpty {
                     ContentUnavailableView("No Spaces Yet", systemImage: "square.stack.3d.up",
-                                           description: Text("Spaces you've joined appear here."))
+                                           description: Text("A Space groups related rooms together, like a folder. You'll see any you join here."))
                 }
             }
             .navigationDestination(for: SpaceRoute.self) { route in

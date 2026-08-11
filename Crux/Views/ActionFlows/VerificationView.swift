@@ -14,58 +14,74 @@ struct VerificationView: View {
         Group {
             switch session.verification.phase {
             case .cancelled:
-                ContentUnavailableView("Cancelled", systemImage: "exclamationmark.square", description: Text("Try cross-verification again or restart the app if the issue persists."))
+                ContentUnavailableView("Verification Cancelled", systemImage: "exclamationmark.square",
+                                       description: Text("You can try again, or restart the app if this keeps happening."))
                 Spacer()
-                Button("Try cross-verification again") {
+                Button("Try Again") {
                     Task {
                         try await session.verification.requestDeviceVerification()
                     }
                 }
                 .buttonStyle(.glassProminent)
             case .comparing(let emojis):
-                VStack {
+                VStack(spacing: 4) {
+                    Text("Do These Match?")
+                        .font(.title2.bold())
+                    Text("Check that the same emoji, in the same order, are showing on your other device.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+                .padding(.top)
+
+                Spacer(minLength: 0)
+                HStack {
                     ForEach(emojis) { emoji in
                         VStack {
                             Text(emoji.symbol)
                                 .font(.largeTitle)
                             Text(emoji.name)
+                                .font(.caption)
                         }
                     }
                 }
                 .padding()
-                
+
                 Spacer()
                 VStack {
-                    Button("Matching") { Task {try await session.verification.approve()} }
+                    Button("They Match") { Task {try await session.verification.approve()} }
                         .buttonStyle(.glassProminent)
-                    Button("Different") { Task {try await session.verification.decline()} }
+                    Button("They Don't Match") { Task {try await session.verification.decline()} }
                         .buttonStyle(.glass)
-                    
+
                 }
-                
+
             case .failed:
-                ContentUnavailableView("Verification Failed!", systemImage: "exclamationmark.square")
+                ContentUnavailableView("Verification Failed", systemImage: "exclamationmark.square",
+                                       description: Text("Something went wrong. You can try again from Settings."))
             case .finished:
-                Label("Finished!", systemImage: "checkmark.circle")
+                Label("Verified", systemImage: "checkmark.circle")
                     .font(.title3)
                     .fontWeight(.bold)
             case .idle:
                 if session.verification.isDeviceVerified {
-                    Label("Already Verified", systemImage: "checkmark.circle")
+                    Label("This Device Is Verified", systemImage: "checkmark.circle")
                         .font(.title3.bold())
                 } else {
-                    Text("Please Verify your Device")
+                    Text("Verify This Device")
                         .font(.title)
                         .fontWeight(.heavy)
                         .padding()
-                    Text("When you sign into Matrix for the first time, it generates encryption keys that stay on your device. When you sign in on another device, you must either verify with another device that is signed in and has the keys or use a backup key. This will copy the local encryption keys to your device and allow you to read older encrypted messages.")
-                        .padding()
-                        .font(.title3)
+                    Text("This confirms it's really you signing in, so your other devices trust it and can share your encrypted message history with it.")
+                        .padding(.horizontal)
+                        .font(.body)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     Spacer()
                     // Emoji verification needs another signed-in device.
                     if session.verification.hasOtherDevices {
-                        Button("Verify with another device") {
+                        Button("Verify With Another Device") {
                             Task {
                                 try await session.verification.requestDeviceVerification()
                             }
@@ -73,36 +89,48 @@ struct VerificationView: View {
                         .buttonStyle(.glassProminent)
                         .controlSize(.large)
                     }
-                    
+
                     if session.verification.canVerifyWithRecoveryKey {
-                        NavigationLink("Verify with recovery key") {
+                        NavigationLink("Verify With Recovery Key") {
                             RecoveryKeyVerificationView()
                         }
                         .buttonStyle(.glass)
                         .controlSize(.large)
                     }
-                    
+
                     if !session.verification.hasOtherDevices && !session.verification.canVerifyWithRecoveryKey {
-                        ContentUnavailableView("Can't verify yet",
+                        ContentUnavailableView("Can't Verify Yet",
                                                systemImage: "key.slash",
-                                               description: Text("Sign in on another device, or set up a recovery key, then try again."))
+                                               description: Text("You'll need another signed-in device to verify against. Sign in on one, then come back here."))
                     }
                 }
             case .incomingRequest:
-                Text("Incoming Verification Request")
-                VStack(){
+                VStack(spacing: 4) {
+                    Text("Verify This Device?")
+                        .font(.title2.bold())
+                    Text("Another one of your signed-in devices wants to confirm it's really you.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+                Spacer(minLength: 0)
+                VStack {
                     Button("Accept") { Task{ try await session.verification.accept() }}
                         .buttonStyle(.glassProminent)
                     Button("Deny") { Task {try await session.verification.cancel()}}
                         .buttonStyle(.glass)
                 }
             case .requesting:
-                Text("Requesting")
+                Text("Starting Verification…")
                     .font(.title2)
                 ProgressView()
                     .controlSize(.extraLarge)
             case .waitingForOtherParty:
-                Text("Waiting for other party")
+                Text("Waiting for Your Other Device…")
+                    .font(.title3)
+                ProgressView()
+                    .controlSize(.large)
             }
         }
         .navigationTitle("Verification")

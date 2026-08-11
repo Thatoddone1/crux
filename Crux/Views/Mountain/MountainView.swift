@@ -57,6 +57,8 @@ struct MountainView: View {
         switch model.phase {
         case .idle, .loading:
             DeckLoadingView()
+        case .ready where session.roomList.summaries.isEmpty:
+            GetStartedView()
         case .ready where peakPile.isEmpty && slopePile.isEmpty:
             ContentUnavailableView("All caught up",
                                    systemImage: "checkmark.circle",
@@ -171,6 +173,48 @@ private struct DeckLoadingView: View {
     }
 }
 
+// for accounts with no rooms, show them something to get started
+private struct GetStartedView: View {
+    @Environment(AppRouter.self) private var router
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "mountain.2.fill")
+                .font(.system(size: 44))
+                .foregroundStyle(.tint)
+            VStack(spacing: 6) {
+                Text("Nothing here yet")
+                    .font(.title2.weight(.bold))
+                Text("Once you're chatting, your unread rooms will stack up here by priority.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            VStack(spacing: 10) {
+                Button {
+                    router.selectedTab = .search
+                } label: {
+                    Label("Find people or rooms to join", systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button {
+                    router.selectedTab = .rooms
+                } label: {
+                    Label("Start a new chat", systemImage: "plus.bubble")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+            }
+            .controlSize(.large)
+            .padding(.horizontal, 32)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
 /// A gentle first-run nudge teaching the swipe-right-to-mark-read gesture.
 private struct SwipeHint: View {
     @State private var nudge = false
@@ -194,4 +238,17 @@ private struct SwipeHint: View {
             }
         }
     }
+}
+
+#Preview("Get Started") {
+    GetStartedView()
+        .environment(AppRouter())
+}
+
+#Preview("Swipe Hint") {
+    SwipeHint()
+}
+
+#Preview("Deck Loading") {
+    DeckLoadingView()
 }

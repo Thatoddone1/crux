@@ -196,7 +196,7 @@ struct LoginView: View {
     // MARK: - Example Servers
     private var exampleServers: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("No account yet? Tap a community and click continue to make your account there — or type any server in the field above.")
+            Text("Tap a community, then Continue — you can sign in from if you already have an account, or makes you a new one if you don't in the same place.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
 

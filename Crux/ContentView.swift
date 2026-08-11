@@ -10,6 +10,8 @@ struct ContentView: View {
     @Environment(AppRouter.self) private var router
     @Environment(PushModel.self) private var push
     @State var settingsIsPresented = false
+    @State private var showVerificationSheet = false
+    @AppStorage("verification.bannerDismissed") private var dismissedVerificationBanner = false
 
     var body: some View {
         @Bindable var router = router
@@ -41,11 +43,54 @@ struct ContentView: View {
                     guard let roomId = router.consumePendingCall() else { return }
                     session.callViewModel.joinCall(roomId: roomId)
                 }
-                .task { await push.requestAuthorizationIfNeeded() }
-                .overlay(alignment: .top) { callActivityBanner(router: router, session: session) }
+                .task { await push.refresh() }
+                .overlay(alignment: .top) {
+                    VStack(spacing: 8) {
+                        callActivityBanner(router: router, session: session)
+                        if !dismissedVerificationBanner {
+                            verificationBanner(session: session, onOpen: { showVerificationSheet = true },
+                                               onDismiss: { dismissedVerificationBanner = true })
+                        }
+                    }
+                }
+                .sheet(isPresented: $showVerificationSheet) {
+                    NavigationStack { VerificationView() }
+                }
             }
         }
         .task { await matrix.restoreSession() }
+    }
+}
+
+/// nudge verifying this device
+@ViewBuilder
+private func verificationBanner(session: UserSession, onOpen: @escaping () -> Void, onDismiss: @escaping () -> Void) -> some View {
+    let verification = session.verification
+    if !verification.isDeviceVerified, verification.hasOtherDevices {
+        HStack(spacing: 12) {
+            Image(systemName: "checkmark.shield")
+                .foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Verify this device")
+                    .font(.subheadline.weight(.semibold))
+                Text("So it's trusted and can read your older messages")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Dismiss", systemImage: "xmark") { onDismiss() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .padding(.horizontal)
+        .padding(.top, 8)
+        .contentShape(Rectangle())
+        .onTapGesture { onOpen() }
+        .transition(.move(edge: .top).combined(with: .opacity))
+        .animation(.default, value: verification.isDeviceVerified)
     }
 }
 

@@ -46,6 +46,9 @@ nonisolated enum AppConfiguration {
 
         static let timeSensitiveMentionsKey = "push.timeSensitiveMentions"
 
+        /// has primed notifications with user, only try once
+        static let hasPrimedKey = "push.hasPrimed"
+
         static var timeSensitiveMentions: Bool {
             AppConfiguration.defaults.object(forKey: timeSensitiveMentionsKey) as? Bool ?? true
         }

@@ -17,6 +17,8 @@ final class SearchModel {
         case space(SpaceNode)
         case person(UserProfile) //assuming there is no DM yet
         case unjoinedRoom(String)
+        /// A room found in the homeserver's public directory that we haven't joined.
+        case publicRoom(RoomDescription)
 
         var id: String {
             switch self {
@@ -24,15 +26,24 @@ final class SearchModel {
             case .space(let space): "space:\(space.id)"
             case .person(let person): "person:\(person.userId)"
             case .unjoinedRoom(let idOrAlias): "unjoined:\(idOrAlias)"
+            case .publicRoom(let room): "public:\(room.roomId)"
             }
         }
     }
 
     private(set) var results: [Result] = []
-    private(set) var isSearchingUsers = false
+    private(set) var isSearchingDirectory = false
 
     private let session: UserSession
     private var searchTask: Task<Void, Never>?
+
+    /// Raw hits from the homeserver's public room directory for the in-flight query.
+    private var publicRooms: [RoomDescription] = []
+    private var cachedPeople: [Result] = []
+    private var lastGlobalQuery = ""
+
+    private var directorySearch: RoomDirectorySearch?
+    private var directoryEntriesHandle: TaskHandle?
 
     init(session: UserSession) {
         self.session = session
@@ -40,10 +51,17 @@ final class SearchModel {
 
     func search(_ query: String, scope: Scope) {
         searchTask?.cancel()
-        isSearchingUsers = false
+        isSearchingDirectory = false
 
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { results = []; return }
+        guard !trimmed.isEmpty else {
+            results = []
+            publicRooms = []
+            cachedPeople = []
+            lastGlobalQuery = ""
+            directoryResultsQuery = ""
+            return
+        }
         if let linkResult = resolveLink(trimmed) {
             results = (scope == .mine && Self.isGlobalOnly(linkResult)) ? [] : [linkResult]
             return
@@ -53,22 +71,83 @@ final class SearchModel {
         results = local
         guard scope == .global, trimmed.count >= 2 else { return }
 
-        // Debounced so fast typing doesn't fire a directory search per keystroke.
-        isSearchingUsers = true
+        lastGlobalQuery = trimmed
+
+        // Debounced
+        isSearchingDirectory = true
         searchTask = Task {
-            defer { isSearchingUsers = false }
+            defer { isSearchingDirectory = false }
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, lastGlobalQuery == trimmed else { return }
+
             let users = await session.searchUsers(trimmed, limit: 8)
-            guard !Task.isCancelled else { return }
-            let extra = users.map(personOrExistingDM)
-            results = Self.merging(extra, into: local)
+            guard !Task.isCancelled, lastGlobalQuery == trimmed else { return }
+            cachedPeople = users.map(personOrExistingDM)
+            refreshGlobalResults()
+
+            // Room-directory hits stream in separately via `applyDirectory`, so
+            // this just kicks the search off rather than awaiting a result set.
+            let directory = ensureDirectorySearch()
+            try? await directory.search(filter: trimmed, batchSize: 20, viaServerName: nil)
         }
     }
 
     /// Joins an unjoined result, so the caller can open it once it lands.
     func join(_ idOrAlias: String) async throws -> String {
         try await session.client.joinRoomByIdOrAlias(roomIdOrAlias: idOrAlias, serverNames: []).id()
+    }
+
+    // MARK: - Public room directory
+
+    private func ensureDirectorySearch() -> RoomDirectorySearch {
+        if let directorySearch { return directorySearch }
+        let search = session.client.roomDirectorySearch()
+        let bridge = RoomDirectorySearchBridge { [weak self] updates in
+            Task { @MainActor in self?.applyDirectory(updates) }
+        }
+        Task { [weak self] in
+            let handle = await search.results(listener: bridge)
+            self?.directoryEntriesHandle = handle
+        }
+        directorySearch = search
+        return search
+    }
+
+    
+    private var directoryResultsQuery = ""
+
+    private func applyDirectory(_ updates: [RoomDirectorySearchEntryUpdate]) {
+        for update in updates {
+            switch update {
+            case .append(let values): publicRooms.append(contentsOf: values)
+            case .clear:
+                publicRooms.removeAll()
+                directoryResultsQuery = lastGlobalQuery
+            case .pushFront(let value): publicRooms.insert(value, at: 0)
+            case .pushBack(let value): publicRooms.append(value)
+            case .popFront: publicRooms.removeFirst()
+            case .popBack: publicRooms.removeLast()
+            case .insert(let index, let value): publicRooms.insert(value, at: Int(index))
+            case .set(let index, let value): publicRooms[Int(index)] = value
+            case .remove(let index): publicRooms.remove(at: Int(index))
+            case .truncate(let length): publicRooms.removeSubrange(Int(length)...)
+            case .reset(let values):
+                publicRooms = values
+                directoryResultsQuery = lastGlobalQuery
+            }
+        }
+        // Still waiting on the reset for the latest query
+        guard directoryResultsQuery == lastGlobalQuery else { return }
+        refreshGlobalResults()
+    }
+
+    private func refreshGlobalResults() {
+        guard !lastGlobalQuery.isEmpty else { return }
+        let joinedIds = Set(session.roomList.summaries.map(\.id) + session.spaces.nodes.map(\.id))
+        let rooms = publicRooms
+            .filter { !joinedIds.contains($0.roomId) }
+            .map(Result.publicRoom)
+        results = Self.merging(cachedPeople + rooms, into: localMatches(lastGlobalQuery))
     }
 
     /// Opens (or starts) a DM with someone found via search.
@@ -100,7 +179,7 @@ final class SearchModel {
 
     private static func isGlobalOnly(_ result: Result) -> Bool {
         switch result {
-        case .unjoinedRoom, .person: true
+        case .unjoinedRoom, .person, .publicRoom: true
         case .room, .space: false
         }
     }
@@ -173,5 +252,18 @@ final class SearchModel {
             return .space(space)
         }
         return .unjoinedRoom(idOrAlias)
+    }
+}
+
+/// Forwards public-room-directory diff updates from the SDK's background threads.
+nonisolated final class RoomDirectorySearchBridge: RoomDirectorySearchEntriesListener {
+    private let handler: @Sendable ([RoomDirectorySearchEntryUpdate]) -> Void
+
+    init(_ handler: @escaping @Sendable ([RoomDirectorySearchEntryUpdate]) -> Void) {
+        self.handler = handler
+    }
+
+    func onUpdate(roomEntriesUpdate: [RoomDirectorySearchEntryUpdate]) {
+        handler(roomEntriesUpdate)
     }
 }

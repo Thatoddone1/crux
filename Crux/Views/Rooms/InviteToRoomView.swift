@@ -15,8 +15,7 @@ struct InviteToRoomView: View {
     @State private var isInviting = false
     @State private var errorMessage: String?
     @State private var invited: [String] = []
-    @State private var suggestions: [UserProfile] = []
-    @State private var searchTask: Task<Void, Never>?
+    @State private var peopleModel: PeopleSearchModel?
 
     private var isValid: Bool {
         let trimmed = userId.trimmingCharacters(in: .whitespaces)
@@ -39,7 +38,7 @@ struct InviteToRoomView: View {
                 }
             }
 
-            if !suggestions.isEmpty {
+            if let suggestions = peopleModel?.suggestions, !suggestions.isEmpty {
                 Section("Suggestions") {
                     ForEach(suggestions, id: \.userId) { user in
                         Button {
@@ -73,23 +72,15 @@ struct InviteToRoomView: View {
         }
         .navigationTitle("Invite to \(room.name)")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { if peopleModel == nil { peopleModel = PeopleSearchModel(session: session) } }
     }
 
-
     private func search(_ query: String) {
-        searchTask?.cancel()
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard trimmed.count >= 2, !isValid else {
-            suggestions = []
+        guard !isValid else {
+            peopleModel?.clear()
             return
         }
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            let results = await session.searchUsers(trimmed, limit: 6)
-            guard !Task.isCancelled else { return }
-            suggestions = results
-        }
+        peopleModel?.search(query, excluding: Set(invited))
     }
 
     private func invite(_ target: String) {
@@ -101,7 +92,7 @@ struct InviteToRoomView: View {
                 try await room.invite(userId: target)
                 invited.append(target)
                 userId = ""
-                suggestions = []
+                peopleModel?.clear()
             } catch {
                 errorMessage = error.localizedDescription
             }

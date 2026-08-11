@@ -16,65 +16,69 @@ struct OnboardingView: View {
     var showsLoginActions: Bool = true
 
     @State private var currentPage = 0
-    private let totalPages = 7
+    private let totalPages = 3
 
     var body: some View {
         VStack(spacing: 0) {
             TabView(selection: $currentPage) {
                 WelcomePage().tag(0)
                 MountainPage().tag(1)
-                TuneRankingPage().tag(2)
-                TeachAboutYouPage().tag(3)
-                RoomsSpacesPage().tag(4)
-                MatrixNetworkPage().tag(5)
-                MatrixIDPage().tag(6)
+                AIConsentPage(onDecide: { dismiss() }).tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
             .indexViewStyle(.page(backgroundDisplayMode: .always))
 
-            // Bottom Action Area
-            VStack(spacing: 16) {
-                if showsLoginActions {
-                    Button(action: advance) {
-                        Text(isLastPage ? "Let's Go" : "Next")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(Color.accentColor)
-                            .cornerRadius(12)
-                    }
+            // Bottom Action Area. The last page (AI consent) supplies its own
+            // exit buttons instead — that decision has to be an explicit tap,
+            // not something "Next" or "Skip" can carry someone past.
+            if showsLoginActions {
+                if !isLastPage {
+                    VStack(spacing: 16) {
+                        Button(action: advance) {
+                            Text("Next")
+                                .font(.headline)
+                                .foregroundColor(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(Color.accentColor)
+                                .cornerRadius(12)
+                        }
 
-                    Button("Skip") { dismiss() }
+                        // Jumps straight to the consent page rather than dismissing
+                        // outright, so skipping the tour can't also skip the decision.
+                        Button("Skip") {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+                                currentPage = totalPages - 1
+                            }
+                        }
                         .font(.subheadline)
                         .foregroundColor(.secondary)
-                        .opacity(isLastPage ? 0 : 1)
-                        .animation(.easeInOut, value: currentPage)
-                } else {
-                    Button("Done") { dismiss() }
-                        .font(.headline)
-                        .foregroundColor(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color.accentColor)
-                        .cornerRadius(12)
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 32)
+                    .padding(.top, 16)
                 }
+            } else {
+                Button("Done") { dismiss() }
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(Color.accentColor)
+                    .cornerRadius(12)
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 32)
+                    .padding(.top, 16)
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 32)
-            .padding(.top, 16)
         }
+        .animation(.easeInOut(duration: 0.25), value: isLastPage)
     }
 
     private var isLastPage: Bool { currentPage == totalPages - 1 }
 
     private func advance() {
-        if isLastPage {
-            dismiss()
-        } else {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
-                currentPage += 1
-            }
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
+            currentPage = min(currentPage + 1, totalPages - 1)
         }
     }
 }
@@ -196,212 +200,69 @@ private struct ZoneRow: View {
     }
 }
 
-// MARK: - Page 3: Tune your ranking, sliders and AI toggle included
-private struct TuneRankingPage: View {
+// MARK: - Page 3: AI consent — an explicit, unavoidable decision
+private struct AIConsentPage: View {
     @AppStorage(AppConfiguration.Mountain.aiEnabledKey, store: AppConfiguration.defaults)
     private var aiEnabled = true
-    private let otherSignals = MountainSignal.rankingSignals
+
+    /// Called once the person has made a choice, so the caller can dismiss.
+    let onDecide: () -> Void
 
     var body: some View {
         OnboardingPage {
             VStack(spacing: 8) {
-                Text("Tune your ranking")
+                Text("One more thing")
                     .font(.title)
                     .fontWeight(.bold)
 
-                Text("These signals decide whether a card is important enough to reach the peak, versus staying on the slope. Try one; you can always come back later in Settings.")
+                Text("Crux can use on-device AI to help decide what's important.")
                     .font(.body)
                     .multilineTextAlignment(.center)
                     .foregroundColor(.secondary)
             }
 
-            Toggle(isOn: $aiEnabled) {
-                HStack(spacing: 12) {
-                    Image(systemName: "sparkles")
+            VStack(alignment: .leading, spacing: 20) {
+                BenefitRow(icon: "iphone", tint: .blue,
+                           title: "Stays on your device",
+                           detail: "Nothing about your messages is sent anywhere to do this — the model runs locally, even offline.")
+                BenefitRow(icon: "slider.horizontal.3", tint: .purple,
+                           title: "You're still in control",
+                           detail: "Revisit this anytime in Settings → Tune Ranking, alongside the other signals Crux uses to sort your chats.")
+            }
+
+            if !MountainModel.isAIDeviceCapable, let reason = MountainModel.deviceUnavailableReason {
+                Label(reason, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+
+            VStack(spacing: 12) {
+                Button {
+                    aiEnabled = true
+                    onDecide()
+                } label: {
+                    Text("Turn On AI Ranking")
                         .font(.headline)
                         .foregroundColor(.white)
-                        .frame(width: 38, height: 38)
-                        .background(Color.accentColor.gradient)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Use on-device AI").font(.headline)
-                        Text(toggleCaption).font(.caption).foregroundColor(.secondary)
-                    }
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(MountainModel.isAIDeviceCapable ? Color.accentColor : Color.gray.opacity(0.3))
+                        .cornerRadius(12)
                 }
-            }
-            .disabled(!MountainModel.isAIDeviceCapable)
-            .padding()
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .cornerRadius(16)
-            .animation(.default, value: aiEnabled)
+                .disabled(!MountainModel.isAIDeviceCapable)
 
-
-            VStack(spacing: 4) {
-                SignalDialRow(signal: .tone, isEnabled: MountainModel.aiAvailability.isActive)
-                Divider()
-                ForEach(Array(otherSignals.enumerated()), id: \.element.id) { index, signal in
-                    SignalDialRow(signal: signal)
-                    if index != otherSignals.count - 1 { Divider() }
-                }
-            }
-            .padding()
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .cornerRadius(16)
-        }
-    }
-
-    private var toggleCaption: String {
-        MountainModel.deviceUnavailableReason ?? "Runs with Apple Intelligence, fully on-device."
-    }
-}
-
-// MARK: - Page 4: Teach it about you, full-screen swipeable ratings
-private struct TeachAboutYouPage: View {
-    @State private var batch: [SampleConversation] = []
-
-    private static let ratingGoal = 3
-
-    var body: some View {
-        OnboardingPage {
-            VStack(spacing: 8) {
-                Text("Teach it about you")
-                    .font(.title)
-                    .fontWeight(.bold)
-
-                Text(MountainModel.aiAvailability.isActive
-                     ? "Rate a few sample messages so it has something to go on. Redoable anytime later in Settings."
-                     : "Turn on-device AI back on above to teach it what matters to you.")
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(.secondary)
-            }
-
-            if MountainModel.aiAvailability.isActive {
-                if batch.isEmpty {
-                    Label("Got it, thanks", systemImage: "checkmark.circle.fill")
+                Button {
+                    aiEnabled = false
+                    onDecide()
+                } label: {
+                    Text("Sort Without AI")
                         .font(.headline)
-                        .foregroundColor(.secondary)
-                } else {
-                    SampleConversationDeck(items: batch) { convo, importance in
-                        rate(convo, importance: importance)
-                    }
-                    .frame(height: 420)
-                    .clipped()
+                        .foregroundColor(.primary)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(Color(uiColor: .secondarySystemGroupedBackground))
+                        .cornerRadius(12)
                 }
-            }
-        }
-        .task {
-            if batch.isEmpty { batch = SampleConversation.randomBatch(excluding: [], count: Self.ratingGoal) }
-        }
-    }
-
-    private func rate(_ convo: SampleConversation, importance: Int) {
-        MountainModel.addLabeledExample(.init(transcript: convo.transcript, importance: importance))
-        withAnimation(.cardRated) {
-            batch.removeAll { $0.id == convo.id }
-        }
-        if batch.isEmpty {
-            Task { _ = await MountainModel.refineProfile() }
-        }
-    }
-}
-
-// MARK: - Page 5: Getting around (Rooms & Spaces)
-private struct RoomsSpacesPage: View {
-    var body: some View {
-        OnboardingPage {
-            SpaceRoomsGraphic()
-                .frame(height: 120)
-
-            VStack(spacing: 8) {
-                Text("Rooms & Spaces")
-                    .font(.title)
-                    .fontWeight(.bold)
-
-                Text("How Matrix organizes your conversations")
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(.secondary)
-            }
-
-            VStack(alignment: .leading, spacing: 20) {
-                BenefitRow(icon: "bubble.left.and.bubble.right.fill", tint: .blue,
-                           title: "A Room is a conversation",
-                           detail: "A direct message or a group chat — this is where you actually talk.")
-                BenefitRow(icon: "square.stack.3d.up.fill", tint: .purple,
-                           title: "A Space is a group of rooms",
-                           detail: "Like a folder or a community: open a Space to find the rooms inside. A Space isn't a chat on its own.")
-            }
-
-            Label {
-                Text("Find them in the tabs below — **Mountain** for what's urgent, **Rooms** for every conversation, **Spaces** for your communities.")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            } icon: {
-                Image(systemName: "square.grid.2x2.fill")
-                    .foregroundColor(.accentColor)
-            }
-        }
-    }
-}
-
-// MARK: - Page 6: What Matrix is (the open network)
-private struct MatrixNetworkPage: View {
-    var body: some View {
-        OnboardingPage {
-            FederationDiagram()
-                .frame(height: 150)
-
-            VStack(spacing: 8) {
-                Text("An open network")
-                    .font(.title)
-                    .fontWeight(.bold)
-
-                Text("Crux runs on **Matrix**: a network of independent servers that all pass messages to each other, a bit like how email providers do.")
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(.secondary)
-            }
-
-            VStack(alignment: .leading, spacing: 20) {
-                BenefitRow(icon: "globe", tint: .blue,
-                           title: "No single owner",
-                           detail: "Anyone can run a server, and no one can lock you out of the network.")
-                BenefitRow(icon: "lock.fill", tint: .green,
-                           title: "End-to-end encrypted",
-                           detail: "Only you and the people you're talking to can read your messages.")
-                BenefitRow(icon: "arrow.left.arrow.right", tint: .orange,
-                           title: "Everyone can reach everyone",
-                           detail: "Pick any server and still message anyone, anywhere on Matrix, using any Matrix app.")
-            }
-        }
-    }
-}
-
-// MARK: - Page 7: "breaking apart" MXIDs
-private struct MatrixIDPage: View {
-    var body: some View {
-        OnboardingPage {
-            VStack(spacing: 8) {
-                Text("Your Matrix address")
-                    .font(.title)
-                    .fontWeight(.bold)
-
-                Text("On Matrix, your account has an address that looks a lot like an email. Tap each part to see what it means.")
-                    .font(.body)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(.secondary)
-            }
-
-            MatrixIDAnatomy()
-
-            Label {
-                Text("This address is yours across **all of Matrix** — use it to sign in to any Matrix compatible app, not just Crux. You can find other compatible apps [here](https://matrix.org/ecosystem/clients/)")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            } icon: {
-                Image(systemName: "info.circle")
-                    .foregroundColor(.accentColor)
             }
         }
     }
@@ -549,183 +410,6 @@ private struct CruxLogo: View {
             .shadow(color: Color(red: 0.0, green: 0.851, blue: 0.537).opacity(0.3), radius: 16, x: 0, y: 8)
     }
 }
-
-
-private struct SpaceRoomsGraphic: View {
-    var body: some View {
-        VStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color.purple.opacity(0.12))
-                .overlay(
-                    VStack(spacing: 6) {
-                        roomChip
-                        roomChip
-                        roomChip
-                    }
-                    .padding(12)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(Color.purple.opacity(0.4),
-                                style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
-                )
-                .frame(width: 190, height: 110)
-
-            Text("A Space holds Rooms")
-                .font(.caption2)
-                .foregroundColor(.secondary)
-        }
-    }
-
-    private var roomChip: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "bubble.left.fill")
-                .font(.system(size: 10))
-                .foregroundColor(.blue)
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color.secondary.opacity(0.3))
-                .frame(height: 6)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
-/// Two people on two different servers exchanging a message across the network.
-private struct FederationDiagram: View {
-    @State private var animate = false
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let midY = geo.size.height * 0.42
-            let clientA = CGPoint(x: w * 0.10, y: midY)
-            let serverA = CGPoint(x: w * 0.33, y: midY)
-            let serverB = CGPoint(x: w * 0.67, y: midY)
-            let clientB = CGPoint(x: w * 0.90, y: midY)
-
-            ZStack {
-                // Links: client-to-server (short) and server-to-server (the network hop).
-                link(clientA, serverA, dashed: false)
-                link(serverA, serverB, dashed: true)
-                link(serverB, clientB, dashed: false)
-
-                node(icon: "person.fill", tint: .secondary, at: clientA, label: "You")
-                node(icon: "server.rack", tint: .blue, at: serverA, label: "matrix.org")
-                node(icon: "server.rack", tint: .purple, at: serverB, label: "yourserver.com")
-                node(icon: "person.fill", tint: .secondary, at: clientB, label: "A friend")
-
-                // The message travelling from one server to the other.
-                Image(systemName: "bubble.left.fill")
-                    .font(.caption)
-                    .foregroundColor(.white)
-                    .padding(6)
-                    .background(Color.accentColor.gradient)
-                    .clipShape(Circle())
-                    .shadow(radius: 3)
-                    .position(x: animate ? serverB.x : serverA.x, y: midY)
-                    .animation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true), value: animate)
-            }
-            .onAppear { animate = true }
-        }
-    }
-
-    private func link(_ a: CGPoint, _ b: CGPoint, dashed: Bool) -> some View {
-        Path { p in
-            p.move(to: a)
-            p.addLine(to: b)
-        }
-        .stroke(Color.secondary.opacity(0.3),
-                style: StrokeStyle(lineWidth: 2, dash: dashed ? [5, 4] : []))
-    }
-
-    private func node(icon: String, tint: Color, at point: CGPoint, label: String) -> some View {
-        VStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.body)
-                .foregroundColor(.white)
-                .frame(width: 44, height: 44)
-                .background(tint.gradient)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .shadow(radius: 3)
-            Text(label)
-                .font(.caption2)
-                .foregroundColor(.secondary)
-        }
-        .position(x: point.x, y: point.y + 6)
-    }
-}
-
-/// An interactive `@you:server` breakdown — tap a part to learn what it does.
-private struct MatrixIDAnatomy: View {
-    private enum Part: CaseIterable {
-        case sigil, username, separator, server
-
-        var explanation: String {
-            switch self {
-            case .sigil: "Every Matrix address starts with @. It simply means \"a person.\""
-            case .username: "Your username — chosen when you make your account, and it cannot be changed!"
-            case .separator: "The colon separates who you are from where your account lives."
-            case .server: "Your homeserver — the community that hosts your account, like the part after @ in an email address."
-            }
-        }
-    }
-
-    @State private var selected: Part?
-
-    var body: some View {
-        VStack(spacing: 16) {
-            // The address, laid out as tappable parts
-            HStack(spacing: 0) {
-                segment("@", part: .sigil)
-                segment("you", part: .username)
-                segment(":", part: .separator)
-                segment("matrix.org", part: .server)
-            }
-            .font(.system(.title2, design: .monospaced).weight(.semibold))
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(Color(uiColor: .secondarySystemGroupedBackground))
-            .cornerRadius(16)
-
-            // Explanation for the selected part
-            Text(selected?.explanation ?? "Tap each part above to learn what it means.")
-                .font(.subheadline)
-                .foregroundColor(selected == nil ? .secondary : .primary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .frame(minHeight: 60, alignment: .top)
-                .fixedSize(horizontal: false, vertical: true)
-                .animation(.easeInOut, value: selected)
-        }
-    }
-
-    private func segment(_ text: String, part: Part) -> some View {
-        Text(text)
-            .foregroundColor(selected == part ? .white : color(for: part))
-            .padding(.vertical, 4)
-            .padding(.horizontal, 6)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(selected == part ? color(for: part) : .clear)
-            )
-            .onTapGesture {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                    selected = (selected == part) ? nil : part
-                }
-            }
-    }
-
-    private func color(for part: Part) -> Color {
-        switch part {
-        case .sigil, .separator: .secondary
-        case .username: .accentColor
-        case .server: .purple
-        }
-    }
-}
-
 
 #Preview {
     OnboardingView(
