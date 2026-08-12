@@ -89,7 +89,7 @@ struct Composer: View{
                 ForEach(mentionSuggestions) { member in
                     Button { pickMention(member) } label: {
                         HStack(spacing: 4) {
-                            AvatarView(avatarUrl: member.avatarUrl, size: 20)
+                            AvatarView(avatarUrl: member.avatarUrl, size: 20, name: member.name, id: member.id)
                             Text(member.name)
                         }
                     }

@@ -102,7 +102,7 @@ struct MemberRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AvatarView(avatarUrl: member.avatarUrl, size: 40)
+            AvatarView(avatarUrl: member.avatarUrl, size: 40, name: member.name, id: member.id)
             VStack(alignment: .leading, spacing: 2) {
                 Text(member.name).lineLimit(1)
                 if member.displayName != nil {

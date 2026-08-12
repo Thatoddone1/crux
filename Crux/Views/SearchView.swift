@@ -92,13 +92,13 @@ struct SearchView: View {
             NavigationLink(value: SearchRoute.room(id: room.id)) {
                 SearchResultRow(title: room.name, subtitle: room.canonicalAlias,
                                 avatarUrl: room.avatarUrl, systemImage: "bubble.left.fill",
-                                showsJoinedChip: scope == .global)
+                                id: room.id, showsJoinedChip: scope == .global)
             }
         case .space(let node):
             NavigationLink(value: SearchRoute.space(id: node.id)) {
                 SearchResultRow(title: node.spaceRoom.displayName, subtitle: node.spaceRoom.canonicalAlias,
                                 avatarUrl: node.spaceRoom.avatarUrl, systemImage: "square.stack.3d.up.fill",
-                                showsJoinedChip: scope == .global)
+                                id: node.id, showsJoinedChip: scope == .global)
             }
         case .person(let user):
             personRow(user)
@@ -119,7 +119,7 @@ struct SearchView: View {
                 SearchResultRow(title: room.name ?? room.alias ?? room.roomId,
                                 subtitle: room.topic ?? memberCountText(room.joinedMembers),
                                 avatarUrl: room.avatarUrl, systemImage: "number",
-                                isWorking: joiningId == room.roomId)
+                                id: room.roomId, isWorking: joiningId == room.roomId)
             }
             .tint(.primary)
             .disabled(joiningId != nil)
@@ -130,7 +130,8 @@ struct SearchView: View {
     private func personRow(_ user: UserProfile) -> some View {
         HStack(spacing: 12) {
             SearchResultRow(title: user.displayName ?? user.userId, subtitle: user.userId,
-                            avatarUrl: user.avatarUrl, systemImage: "person.crop.circle.fill")
+                            avatarUrl: user.avatarUrl, systemImage: "person.crop.circle.fill",
+                            id: user.userId)
             if messagingId == user.userId {
                 ProgressView()
             } else {
@@ -196,13 +197,15 @@ private struct SearchResultRow: View {
     let subtitle: String?
     let avatarUrl: String?
     let systemImage: String
+    /// some id of the room or whatever it is (for the avatar fallback)
+    var id: String? = nil
     var isWorking: Bool = false
     var showsJoinedChip: Bool = false
 
     var body: some View {
         HStack(spacing: 12) {
             if avatarUrl != nil {
-                AvatarView(avatarUrl: avatarUrl, size: 44)
+                AvatarView(avatarUrl: avatarUrl, size: 44, name: title, id: id)
             } else {
                 Image(systemName: systemImage)
                     .font(.title3)

@@ -5,13 +5,16 @@
 
 import SwiftUI
 
-/// A circular MXC avatar with a person glyph as fallback. Used for rooms in the
-/// deck header and for message senders.
+/// circular avatar from URL or backup placeholder
 struct AvatarView: View {
     let avatarUrl: String?
     var size: CGFloat = 36
     /// Drawn as a red corner badge when above zero.
     var unreadCount: Int = 0
+    /// for initials
+    var name: String? = nil
+    /// An mxid or room id, for backup color
+    var id: String? = nil
 
     @Environment(UserSession.self) private var session: UserSession?
     @State private var image: UIImage?
@@ -20,6 +23,8 @@ struct AvatarView: View {
         Group {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
+            } else if let monogram {
+                Image(uiImage: monogram).resizable().scaledToFill()
             } else {
                 Image(systemName: "person.crop.circle.fill")
                     .resizable()
@@ -33,6 +38,11 @@ struct AvatarView: View {
             guard let avatarUrl, let session else { image = nil; return }
             image = await MediaLoader.shared.avatar(for: avatarUrl, client: session.client)
         }
+    }
+
+    private var monogram: UIImage? {
+        guard let name, let id else { return nil }
+        return AvatarImageRenderer.image(name: name, id: id, size: max(size, 44) * 2)
     }
 
     @ViewBuilder private var unreadBadge: some View {

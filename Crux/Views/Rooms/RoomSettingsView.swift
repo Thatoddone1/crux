@@ -133,7 +133,7 @@ struct RoomSettingsView: View {
 
     private var header: some View {
         VStack(spacing: 8) {
-            AvatarView(avatarUrl: room.avatarUrl, size: 110)
+            AvatarView(avatarUrl: room.avatarUrl, size: 110, name: room.name, id: room.id)
             Text(room.name)
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)

@@ -243,7 +243,7 @@ private struct LiveOrderPreview: View {
                             .foregroundStyle(.white)
                             .frame(width: 20, height: 20)
                             .background((index == 0 ? Color.accentColor : Color.secondary).gradient, in: Circle())
-                        AvatarView(avatarUrl: room.avatarUrl, size: 28)
+                        AvatarView(avatarUrl: room.avatarUrl, size: 28, name: room.name, id: room.id)
                         Text(room.name).lineLimit(1)
                         Spacer()
                     }

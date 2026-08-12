@@ -26,6 +26,7 @@ struct MountainCardCell: View {
         VStack(alignment: .leading, spacing: 8) {
             MountainCardHeader(
                 roomName: live.name,
+                roomId: live.id,
                 avatarUrl: live.avatarUrl,
                 unreadCount: live.unreadMessages,
                 isFavorite: live.isFavorite,

@@ -45,7 +45,8 @@ struct InviteToRoomView: View {
                             invite(user.userId)
                         } label: {
                             HStack(spacing: 12) {
-                                AvatarView(avatarUrl: user.avatarUrl, size: 36)
+                                AvatarView(avatarUrl: user.avatarUrl, size: 36,
+                                           name: user.displayName ?? user.userId, id: user.userId)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(user.displayName ?? user.userId)
                                     if user.displayName != nil {

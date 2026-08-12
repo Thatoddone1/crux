@@ -114,7 +114,8 @@ private struct RoomRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            AvatarView(avatarUrl: room.avatarUrl, size: 52, unreadCount: room.unreadMessages)
+            AvatarView(avatarUrl: room.avatarUrl, size: 52, unreadCount: room.unreadMessages,
+                       name: room.name, id: room.id)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(room.name)
@@ -159,7 +160,7 @@ private struct RoomInviteRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            AvatarView(avatarUrl: room.avatarUrl, size: 52)
+            AvatarView(avatarUrl: room.avatarUrl, size: 52, name: room.name, id: room.id)
             VStack(alignment: .leading, spacing: 2) {
                 Text(room.name).font(.headline).lineLimit(1)
                 Text("Invited you").font(.subheadline).foregroundStyle(.secondary)

@@ -46,7 +46,8 @@ struct MessageHeader: View {
 
     private var senderChip: some View {
         HStack(spacing: 5) {
-            AvatarView(avatarUrl: message.senderAvatarUrl, size: 18)
+            AvatarView(avatarUrl: message.senderAvatarUrl, size: 18,
+                       name: message.sender, id: message.senderId)
             Text(message.sender)
                 .fontWeight(.semibold)
                 .foregroundStyle(Color.sender(for: message.senderId))

@@ -114,7 +114,8 @@ struct SettingsView: View {
 
     private var profileRow: some View {
         HStack(spacing: 12) {
-            AvatarView(avatarUrl: session.avatarUrl, size: 56)
+            AvatarView(avatarUrl: session.avatarUrl, size: 56,
+                       name: session.displayName ?? session.userId, id: session.userId)
             VStack(alignment: .leading, spacing: 2) {
                 Text(session.displayName ?? session.userId)
                     .font(.headline)

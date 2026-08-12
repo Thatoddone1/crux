@@ -117,7 +117,8 @@ struct NewRoomView: View {
                         ForEach(peopleModel?.suggestions ?? [], id: \.userId) { user in
                             Button { add(user) } label: {
                                 HStack(spacing: 12) {
-                                    AvatarView(avatarUrl: user.avatarUrl, size: 40)
+                                    AvatarView(avatarUrl: user.avatarUrl, size: 40,
+                                               name: user.displayName ?? user.userId, id: user.userId)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(user.displayName ?? user.userId)
                                             .foregroundColor(.primary)
@@ -250,7 +251,8 @@ private struct PersonChip: View {
     var body: some View {
         VStack(spacing: 4) {
             ZStack(alignment: .topTrailing) {
-                AvatarView(avatarUrl: person.avatarUrl, size: 52)
+                AvatarView(avatarUrl: person.avatarUrl, size: 52,
+                           name: person.displayName ?? person.userId, id: person.userId)
                 Button(action: onRemove) {
                     Image(systemName: "xmark.circle.fill")
                         .symbolRenderingMode(.palette)

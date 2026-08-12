@@ -76,7 +76,7 @@ struct MemberDetailView: View {
 
     private var header: some View {
         VStack(spacing: 8) {
-            AvatarView(avatarUrl: member?.avatarUrl, size: 88)
+            AvatarView(avatarUrl: member?.avatarUrl, size: 88, name: member?.name, id: member?.id)
             Text(member?.name ?? userId).font(.title3.weight(.semibold))
             if member?.displayName != nil {
                 Text(userId).font(.caption).foregroundStyle(.secondary)

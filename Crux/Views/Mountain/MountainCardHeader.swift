@@ -9,6 +9,7 @@ import SwiftUI
 /// explaining why the deck sorted it here.
 struct MountainCardHeader: View {
     let roomName: String
+    var roomId: String? = nil
     let avatarUrl: String?
     let unreadCount: Int
     let isFavorite: Bool
@@ -25,7 +26,8 @@ struct MountainCardHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                AvatarView(avatarUrl: avatarUrl, unreadCount: unreadCount)
+                AvatarView(avatarUrl: avatarUrl, unreadCount: unreadCount,
+                           name: roomName, id: roomId)
                 Text(roomName)
                     .font(.title3.weight(.bold))
                     .lineLimit(1)
