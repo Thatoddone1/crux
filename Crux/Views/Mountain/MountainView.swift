@@ -65,7 +65,8 @@ struct MountainView: View {
                                    description: Text("Unread rooms stack up here."))
         case .ready:
             VStack(spacing: 0) {
-                header(.peak, title: "Peak", icon: "mountain.2.fill", items: peakPile)
+                header(.peak, title: "Peak", icon: "mountain.2.fill", items: peakPile,
+                       showsSettings: true)
                 if effectiveExpanded == .peak { deck(peakPile) }
 
                 header(.slope, title: "Slope", icon: "arrow.down.forward", items: slopePile)
@@ -73,6 +74,7 @@ struct MountainView: View {
 
                 // Muted pile disabled for now, I'll add it in later
             }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
@@ -103,39 +105,38 @@ struct MountainView: View {
 
    /// bar for each pile to open and close it
     private func header(_ target: Pile, title: String, icon: String,
-                        items: [RoomModel]) -> some View {
+                        items: [RoomModel], showsSettings: Bool = false) -> some View {
         let isOpen = effectiveExpanded == target
-        return Button {
-            withAnimation(.spring) { expanded = isOpen ? target.other : target }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                Text(title)
-                    .fontWeight(.heavy)
-                Text(items.count.description)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Image(systemName: "chevron.down")
-                    .rotationEffect(.degrees(isOpen ? 0 : -90))
-                    .foregroundStyle(.secondary)
+        return HStack(spacing: 12) {
+            Button {
+                withAnimation(.spring) { expanded = isOpen ? target.other : target }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: icon)
+                    Text(title)
+                        .fontWeight(.heavy)
+                    Text(items.count.description)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .rotationEffect(.degrees(isOpen ? 0 : -90))
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(.rect)
             }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
-            // Clear of the SettingsButton overlaid at the top-trailing corner.
-            .padding(.trailing, 40)
-            .contentShape(.rect)
+            .buttonStyle(.plain)
+            .disabled(items.isEmpty)
+
+            if showsSettings { SettingsButton() }
         }
-        .buttonStyle(.plain)
-        .disabled(items.isEmpty)
-        // Opaque bar so peeking cards slide cleanly underneath, keeping the
-        // title readable; lifted above the deck's overflow.
+        .padding(.horizontal)
+        .padding(.vertical, 12)
         .background(.ultraThinMaterial)
         .zIndex(1)
     }
 
     // MARK: - Buckets
 
-    /// Never leaves an empty pile open (nothing to show): falls back to the other one so the screen is always filled.
     private var effectiveExpanded: Pile {
         switch expanded {
         case .peak: return peakPile.isEmpty ? .slope : .peak
@@ -144,8 +145,6 @@ struct MountainView: View {
     }
 }
 
-/// The split-second sort screen: a pulsing peak, a spinner, and status text that
-/// cycles so the wait reads as deliberate work, not a hang.
 private struct DeckLoadingView: View {
     private static let phrases = ["Sorting your mountain…", "Reading the rooms…", "Ranking your peaks…"]
     @State private var index = 0
