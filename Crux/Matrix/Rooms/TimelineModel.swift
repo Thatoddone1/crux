@@ -97,6 +97,8 @@ final class TimelineModel {
         ///reserve space before image comes
         let width: UInt64?
         let height: UInt64?
+        /// Used to pick a file extension when the sender's filename doesn't have one.
+        let mimeType: String?
 
         var isImage: Bool { kind == .image }
     }
@@ -400,7 +402,8 @@ final class TimelineModel {
         case .sticker(_, let info, let source):
             return MediaAttachment(id: source.url(), kind: .image, source: source,
                                    thumbnailSource: info.thumbnailSource,
-                                   filename: "", caption: nil, width: info.width, height: info.height)
+                                   filename: "", caption: nil, width: info.width, height: info.height,
+                                   mimeType: info.mimetype)
 
         case .message(let content):
             switch content.msgType {
@@ -408,22 +411,26 @@ final class TimelineModel {
                 return MediaAttachment(id: image.source.url(), kind: .image, source: image.source,
                                        thumbnailSource: image.info?.thumbnailSource,
                                        filename: image.filename, caption: image.caption,
-                                       width: image.info?.width, height: image.info?.height)
+                                       width: image.info?.width, height: image.info?.height,
+                                       mimeType: image.info?.mimetype)
             case .video(let video):
                 return MediaAttachment(id: video.source.url(), kind: .video, source: video.source,
                                        thumbnailSource: video.info?.thumbnailSource,
                                        filename: video.filename, caption: video.caption,
-                                       width: video.info?.width, height: video.info?.height)
+                                       width: video.info?.width, height: video.info?.height,
+                                       mimeType: video.info?.mimetype)
             case .audio(let audio):
                 return MediaAttachment(id: audio.source.url(), kind: .audio, source: audio.source,
                                        thumbnailSource: nil,
                                        filename: audio.filename, caption: audio.caption,
-                                       width: nil, height: nil)
+                                       width: nil, height: nil,
+                                       mimeType: audio.info?.mimetype)
             case .file(let file):
                 return MediaAttachment(id: file.source.url(), kind: .file, source: file.source,
                                        thumbnailSource: file.info?.thumbnailSource,
                                        filename: file.filename, caption: file.caption,
-                                       width: nil, height: nil)
+                                       width: nil, height: nil,
+                                       mimeType: file.info?.mimetype)
             default:
                 return nil
             }
@@ -498,7 +505,8 @@ extension TimelineModel.MediaAttachment {
                        filename: String = "IMG_4032.jpeg",
                        caption: String? = nil,
                        width: UInt64? = 1600,
-                       height: UInt64? = 1200) -> Self {
+                       height: UInt64? = 1200,
+                       mimeType: String? = nil) -> Self {
         .init(id: "mxc://example.org/sample",
               kind: kind,
               source: try! MediaSource.fromUrl(url: "mxc://example.org/sample"),
@@ -506,7 +514,8 @@ extension TimelineModel.MediaAttachment {
               filename: filename,
               caption: caption,
               width: width,
-              height: height)
+              height: height,
+              mimeType: mimeType)
     }
 }
 #endif

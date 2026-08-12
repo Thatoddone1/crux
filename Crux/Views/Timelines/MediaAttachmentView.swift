@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import QuickLook
 
 struct MediaAttachmentView: View {
     let media: TimelineModel.MediaAttachment
@@ -12,59 +13,74 @@ struct MediaAttachmentView: View {
     var allowsFullScreen: Bool = true
 
     @Environment(UserSession.self) private var session: UserSession?
-    @State private var image: UIImage?
-    @State private var showsFullScreen = false
+    @State private var thumbnail: UIImage?
+    @State private var previewURL: URL?
+    @State private var isDownloading = false
 
     var body: some View {
         Group {
             if media.isImage {
-                preview
+                visualBox
             } else {
                 fileRow
             }
         }
         .padding(.horizontal, 12)
+        .quickLookPreview($previewURL)
     }
 
     /// Without a full-screen viewer the tap has to pass straight through, or it
     /// swallows whatever the surrounding view wanted it for.
-    @ViewBuilder private var preview: some View {
+    @ViewBuilder private var visualBox: some View {
         if allowsFullScreen {
-            imageBox
+            visualContent
                 .contentShape(.rect)
-                .onTapGesture { showsFullScreen = true }
-                .fullScreenCover(isPresented: $showsFullScreen) {
-                    FullScreenMedia(media: media)
-                }
+                .onTapGesture(perform: openPreview)
         } else {
-            imageBox
+            visualContent
         }
     }
 
-    private var imageBox: some View {
+    private var visualContent: some View {
         // Reserve the final size up front so the row doesn't jump when the image lands.
         Color.clear
             .aspectRatio(aspectRatio, contentMode: .fit)
             .frame(maxHeight: maxHeight)
             .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFit()
-                } else {
-                    Rectangle().fill(.quaternary).overlay { ProgressView() }
+                ZStack {
+                    if let thumbnail {
+                        Image(uiImage: thumbnail).resizable().scaledToFit()
+                    } else {
+                        Rectangle().fill(.quaternary).overlay { ProgressView() }
+                    }
+                    if isDownloading {
+                        Color.black.opacity(0.3)
+                        ProgressView().tint(.white)
+                    }
                 }
             }
             .clipShape(.rect(cornerRadius: 12))
             .frame(maxWidth: .infinity, alignment: .leading)
             .task(id: media.id) {
                 guard let session else { return }
-                image = await MediaLoader.shared.preview(from: media.source,
-                                                         uploaderThumbnail: media.thumbnailSource,
-                                                         client: session.client)
+                thumbnail = await MediaLoader.shared.preview(from: media.source,
+                                                              uploaderThumbnail: media.thumbnailSource,
+                                                              client: session.client)
             }
             .accessibilityLabel(media.caption ?? media.filename)
     }
 
-    private var fileRow: some View {
+    @ViewBuilder private var fileRow: some View {
+        if allowsFullScreen {
+            fileContent
+                .contentShape(.rect)
+                .onTapGesture(perform: openPreview)
+        } else {
+            fileContent
+        }
+    }
+
+    private var fileContent: some View {
         // Stickers carry no filename, and nor does a file whose sender omitted one.
         Label(media.filename.isEmpty ? "Attachment" : media.filename, systemImage: symbolName)
             .font(.subheadline)
@@ -74,6 +90,21 @@ struct MediaAttachmentView: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary, in: .rect(cornerRadius: 12))
+            .overlay(alignment: .trailing) {
+                if isDownloading {
+                    ProgressView().padding(.trailing, 12)
+                }
+            }
+    }
+
+    private func openPreview() {
+        guard let session, !isDownloading else { return }
+        isDownloading = true
+        Task {
+            previewURL = await MediaLoader.shared.localFile(from: media.source, filename: media.filename,
+                                                             mimeType: media.mimeType, client: session.client)
+            isDownloading = false
+        }
     }
 
     /// Falls back to a 4:3 box when the sender didn't send dimensions.
@@ -89,39 +120,6 @@ struct MediaAttachmentView: View {
         case .video: "play.rectangle"
         case .audio: "waveform"
         case .file, .image: "doc"
-        }
-    }
-}
-
-/// The attachment at full resolution, on black. Tap anywhere to dismiss.
-private struct FullScreenMedia: View {
-    let media: TimelineModel.MediaAttachment
-
-    @Environment(UserSession.self) private var session: UserSession?
-    @Environment(\.dismiss) private var dismiss
-    @State private var image: UIImage?
-
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-
-            if let image {
-                Image(uiImage: image).resizable().scaledToFit()
-            } else {
-                ProgressView().tint(.white)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            Button("Close", systemImage: "xmark") { dismiss() }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-                .padding()
-        }
-        .contentShape(.rect)
-        .onTapGesture { dismiss() }
-        .task {
-            guard let session else { return }
-            image = await MediaLoader.shared.fullImage(from: media.source, client: session.client)
         }
     }
 }
