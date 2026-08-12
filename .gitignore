@@ -65,3 +65,11 @@ fastlane/test_output
 # ==========================================
 *.secret.xcconfig
 .env*
+
+
+# AI and other IDE Stuff
+
+CLAUDE.MD
+AGENTS.MD
+.claude
+.vscode
