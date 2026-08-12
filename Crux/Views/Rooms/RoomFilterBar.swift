@@ -32,7 +32,8 @@ struct RoomFilterBar: View {
                 HStack(spacing: 8) {
                     ForEach(options) { option in
                         Chip(icon: option.icon, label: option.title, color: .accentColor,
-                             isInteractive: true, isSelected: selection == option.filter) {
+                             size: .large,
+                             isInteractive: true, isFilled: selection == option.filter) {
                             selection = selection == option.filter ? .all : option.filter
                         }
                     }

@@ -42,8 +42,7 @@ struct MountainCardHeader: View {
                           isFavorite: isFavorite && (breakdown?.favorite ?? 0) != 0,
                           isDirect: isDirect,
                           isLowPriority: isLowPriority && (breakdown?.lowPriority ?? 0) != 0,
-                          notification: notification,
-                          isUrgent: (breakdown?.tone ?? 0) >= 20)
+                          notification: notification)
                 Spacer()
                 PriorityChip(isMentioned: isMentioned, isFavorite: isFavorite, isDirect: isDirect,
                              isLowPriority: isLowPriority, breakdown: breakdown, isInteractive: isFocused)
@@ -70,8 +69,7 @@ private struct PriorityChip: View {
 
     var body: some View {
         if isInteractive, let breakdown {
-            Button { showBreakdown = true } label: { chip(for: breakdown) }
-                .buttonStyle(.plain)
+            chip(for: breakdown, action: { showBreakdown = true })
                 .popover(isPresented: $showBreakdown, arrowEdge: .top) {
                     ScoreBreakdownView(isMentioned: isMentioned, isFavorite: isFavorite, isDirect: isDirect,
                                        isLowPriority: isLowPriority, breakdown: breakdown)
@@ -88,14 +86,13 @@ private struct PriorityChip: View {
         }
     }
 
-    private func chip(for breakdown: MountainModel.ScoreBreakdown) -> some View {
+    private func chip(for breakdown: MountainModel.ScoreBreakdown,
+                      action: (() -> Void)? = nil) -> some View {
         let tint = Self.color(forTotal: breakdown.total)
-        return Text(MountainModel.priorityLabel(forTotal: breakdown.total))
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .glassEffect(.regular.tint(tint.opacity(0.2)), in: .capsule)
+        return Chip(label: MountainModel.priorityLabel(forTotal: breakdown.total),
+                    color: tint,
+                    isInteractive: true,
+                    action: action)
     }
 
     private static func color(forTotal total: Int) -> Color {
