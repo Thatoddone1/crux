@@ -37,7 +37,6 @@ struct ContentView: View {
                         SearchView()
                     }
                 }
-                .environment(session)
                 .task(id: router.pendingRoomId) { router.openPendingRoom() }
                 .task(id: router.pendingCallRoomId) {
                     guard let roomId = router.consumePendingCall() else { return }
@@ -56,6 +55,7 @@ struct ContentView: View {
                 .sheet(isPresented: $showVerificationSheet) {
                     NavigationStack { VerificationView() }
                 }
+                .environment(session)
             }
         }
         .task { await matrix.restoreSession() }
@@ -68,16 +68,20 @@ private func verificationBanner(session: UserSession, onOpen: @escaping () -> Vo
     let verification = session.verification
     if !verification.isDeviceVerified, verification.hasOtherDevices {
         HStack(spacing: 12) {
-            Image(systemName: "checkmark.shield")
-                .foregroundStyle(.orange)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Verify this device")
-                    .font(.subheadline.weight(.semibold))
-                Text("So it's trusted and can read your older messages")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                Image(systemName: "checkmark.shield")
+                    .foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Verify this device")
+                        .font(.subheadline.weight(.semibold))
+                    Text("So it's trusted by other devices and can read your older messages")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
             }
-            Spacer()
+            .contentShape(Rectangle())
+            .onTapGesture { onOpen() }
             Button("Dismiss", systemImage: "xmark") { onDismiss() }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
@@ -87,8 +91,6 @@ private func verificationBanner(session: UserSession, onOpen: @escaping () -> Vo
         .glassEffect(.regular, in: .rect(cornerRadius: 20))
         .padding(.horizontal)
         .padding(.top, 8)
-        .contentShape(Rectangle())
-        .onTapGesture { onOpen() }
         .transition(.move(edge: .top).combined(with: .opacity))
         .animation(.default, value: verification.isDeviceVerified)
     }
