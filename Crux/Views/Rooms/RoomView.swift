@@ -25,7 +25,9 @@ struct RoomView: View {
     @State private var editContent: String = ""
     @State private var showEdit: Bool = false
     @State private var replyTarget: TimelineModel.Message?
-    /// The entry a jump just landed on, flashed briefly then cleared.
+    @State private var showLocationMap = false
+    @AppStorage(Experiment.liveLocation.id, store: AppConfiguration.defaults)
+    private var liveLocationEnabled = false
     @State private var highlightedEntryID: String?
     @State private var highlightTask: Task<Void, Never>?
     @FocusState private var composerFocused: Bool
@@ -73,6 +75,8 @@ struct RoomView: View {
                             replyingTo: replyTarget,
                             onReply: sendReply,
                             onCancelReply: { replyTarget = nil },
+                            onShareLocation: shareLocation,
+                            onSendLocationPin: sendLocationPin,
                             focus: $composerFocused
                         )
                     } else {
@@ -120,9 +124,22 @@ struct RoomView: View {
                     }
                 }
             }
+            if liveLocationEnabled, details?.hasActiveLocationShare == true {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showLocationMap = true
+                    } label: {
+                        Image(systemName: "location.fill")
+                            .foregroundStyle(.blue)
+                    }
+                }
+            }
         }
         .openRoom(session, roomId: roomId, into: $details)
         .task(id: details?.id) { await details?.loadMembers() }
+        .onChange(of: session.locationShareManager.lastSendError) { _, error in
+            if let error { errorMessage = error }
+        }
         // Suppresses notification banners for the room already on screen.
         .onAppear {
             router.visibleRoomId = roomId
@@ -150,6 +167,11 @@ struct RoomView: View {
         }
         .fullScreenCover(isPresented: Bindable(session.callViewModel).isPresenting) {
             CallView(viewModel: session.callViewModel)
+        }
+        .fullScreenCover(isPresented: $showLocationMap) {
+            if let details {
+                RoomLocationMapView(room: details)
+            }
         }
         .sheet(isPresented: $showRoomSettings) {
             if let details {
@@ -251,7 +273,9 @@ struct RoomView: View {
                           onJumpToReply: message.replyTo.map { reply in
                               { jump(to: reply.eventId, using: proxy) }
                           },
-                          isHighlighted: highlightedEntryID == message.id
+                          isHighlighted: highlightedEntryID == message.id,
+                          onOpenLocationMap: message.location == nil ? nil : { showLocationMap = true },
+                          activeLocationShares: details?.activeLocationShares ?? []
             )
         case .dayDivider(_, let date):
             Text(date, style: .date)
@@ -312,6 +336,29 @@ struct RoomView: View {
         Task {
             do {
                 try await details.timeline.send(text, mentioning: userIds)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func shareLocation(for duration: TimeInterval) {
+        errorMessage = nil
+        Task {
+            do {
+                try await session.locationShareManager.startSharing(roomId: roomId, duration: duration)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func sendLocationPin() {
+        errorMessage = nil
+        Task {
+            do {
+                let coordinate = try await session.locationShareManager.currentLocation()
+                try await details?.timeline.sendLocation(coordinate)
             } catch {
                 errorMessage = error.localizedDescription
             }

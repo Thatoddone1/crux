@@ -112,6 +112,7 @@ struct Chip: View {
         static let mentioned = Chip(icon: "at", label: "Mentioned", color: .red)
         static let mentionsOnly = Chip(icon: "bell.badge.fill", label: "Mentions Only", color: .orange)
         static let allMessages = Chip(icon: "bell.fill", label: "All Messages", color: .teal)
+        static let sharingLocation = Chip(icon: "location.fill", label: "Sharing Location", color: .green)
 
         static func notification(_ label: RoomModel.NotificationLabel) -> Chip {
             switch label {
@@ -130,6 +131,7 @@ struct RoomChips: View {
     var isFavorite = false
     var isDirect = false
     var isLowPriority = false
+    var isSharingLocation = false
     /// room notificaiton settings
     var notification: RoomModel.NotificationLabel?
     /// `.large` gives the row the sorting-bar footprint.
@@ -149,6 +151,7 @@ struct RoomChips: View {
             if isMentioned { styled(Chip.Presets.mentioned, showsLabels) }
             if isFavorite { styled(Chip.Presets.favorite, showsLabels) }
             if isLowPriority { styled(Chip.Presets.lowPriority, showsLabels) }
+            if isSharingLocation { styled(Chip.Presets.sharingLocation, showsLabels) }
             if let notification { styled(Chip.Presets.notification(notification), showsLabels) }
         }
     }
@@ -160,11 +163,12 @@ struct RoomChips: View {
 
 extension RoomChips {
     @MainActor
-    init(_ room: RoomModel) {
+    init(_ room: RoomModel, isSharingLocation: Bool = false) {
         self.init(isMentioned: room.unreadMentions > 0,
                   isFavorite: room.isFavorite,
                   isDirect: room.isDirect,
                   isLowPriority: room.isLowPriority,
+                  isSharingLocation: isSharingLocation,
                   notification: room.notificationLabel)
     }
 }

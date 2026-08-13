@@ -5,6 +5,8 @@
 //  Created by Joshua Kellman on 7/20/26.
 //
 
+import CoreLocation
+import MatrixRustSDK
 import SwiftUI
 
 
@@ -29,11 +31,15 @@ struct MessageBubble: View {
     var maxLines: Int? = nil
     var mediaMaxHeight: CGFloat = 260
     var allowsFullScreenMedia: Bool = true
+    /// Opens the full-room map.
+    var onOpenLocationMap: (() -> Void)? = nil
+    var activeLocationShares: [LiveLocationShare] = []
 
     let defaultEmojis  = ["❤️", "👍️", "👎️", "😀", "🚡", "❓️", "🤔", "😱", "😲", "😴", "😵", "😷"]
 
    ///of media
     private var showsBodyText: Bool {
+        if message.location != nil { return false }
         guard let media = message.media else { return true }
         return media.caption != nil
     }
@@ -60,6 +66,16 @@ struct MessageBubble: View {
                                         maxHeight: mediaMaxHeight,
                                         allowsFullScreen: allowsFullScreenMedia)
                         .opacity(message.sendState == .sending ? 0.6 : 1)
+                        .padding(.top, 4)
+                }
+
+                if let location = message.location {
+                    LocationAttachmentView(location: location,
+                                           liveShare: location.isStatic ? nil
+                                               : activeLocationShares.first { $0.userId == location.userId },
+                                           senderName: message.sender,
+                                           senderAvatarUrl: message.senderAvatarUrl,
+                                           onTap: onOpenLocationMap)
                         .padding(.top, 4)
                 }
 
@@ -217,6 +233,13 @@ struct MessageBubble: View {
         MessageBubble(message: .sample(sender: "PersonA", senderId: "@a:example.org",
                                        body: "route-notes.pdf",
                                        media: .sample(kind: .file, filename: "route-notes.pdf")))
+
+        MessageBubble(message: .sample(sender: "PersonA", senderId: "@a:example.org", body: "Live location",
+            location: .init(userId: "@a:example.org",
+                            lastKnownCoordinate: .init(latitude: 37.8199, longitude: -122.4783),
+                            lastUpdated: Date(), isLive: true)),
+            activeLocationShares: [LiveLocationShare(lastLocation: nil, userId: "@a:example.org",
+                                                     startTs: 0, timeout: 900_000, beaconId: "$1")])
 
         MessageBubble(message: .sample(sender: "PersonA", senderId: "@a:example.org", body: "Message deleted",
             notice: .init(icon: "trash", title: "Message deleted",

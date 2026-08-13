@@ -29,6 +29,8 @@ nonisolated enum AppConfiguration {
         static let messageCategory = "me.joshuarocks.crux.message"
         static let replyAction = "me.joshuarocks.crux.reply"
 
+        static let locationCategory = "me.joshuarocks.crux.location"
+
         static let callCategory = "me.joshuarocks.crux.call"
         static let joinCallAction = "me.joshuarocks.crux.call.join"
         static let declineCallAction = "me.joshuarocks.crux.call.decline"
@@ -82,6 +84,22 @@ nonisolated enum AppConfiguration {
 
         static var orphanedOnly: Bool {
             defaults.object(forKey: orphanedOnlyKey) as? Bool ?? true
+        }
+    }
+
+    enum Location {
+        /// Meters of movement required before a live share sends an updated position.
+        static let distanceFilterKey = "location.distanceFilter"
+
+        static var distanceFilter: Double {
+            let stored = defaults.double(forKey: distanceFilterKey)
+            return stored > 0 ? stored : 25
+        }
+        static let minimumIntervalKey = "location.minimumInterval"
+
+        static var minimumInterval: TimeInterval {
+            let stored = defaults.double(forKey: minimumIntervalKey)
+            return stored > 0 ? stored : 30
         }
     }
 }

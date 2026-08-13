@@ -27,6 +27,8 @@ final class RoomModel: Identifiable {
     private(set) var latestMessage: LatestMessage?
     private(set) var members: [Member] = []
     private(set) var accountData: [RoomAccountDataEventType: RoomAccountDataEvent] = [:]
+    /// Everyone currently sharing their live location in this room (including us).
+    private(set) var activeLocationShares: [LiveLocationShare] = []
 
     ///notification settings; nill when set to account default
     private(set) var notificationOverride: RoomNotificationMode?
@@ -48,6 +50,10 @@ final class RoomModel: Identifiable {
 
     private var infoHandle: TaskHandle?
     private var accountDataHandles: [RoomAccountDataEventType: TaskHandle] = [:]
+    
+    
+    private var liveLocationsObserver: LiveLocationsObserver?
+    private var liveLocationsHandle: TaskHandle?
 
     ///in process of fetching latest event
     private var isFetchingLatest = false
@@ -122,6 +128,8 @@ final class RoomModel: Identifiable {
     var hasActiveCall: Bool { info?.hasRoomCall ?? false }
     var activeCallParticipants: [String] { info?.activeRoomCallParticipants ?? [] }
 
+    var hasActiveLocationShare: Bool { !activeLocationShares.isEmpty }
+
     /// Whether we've joined this room or are only invited to it. Invites live in the same list but can't be entered until accepted.
     var membership: Membership { info?.membership ?? room.membership() }
     var isInvite: Bool { membership == .invited }
@@ -176,6 +184,16 @@ final class RoomModel: Identifiable {
             self?.received(info)
         }
         refreshLatestMessage()
+
+        Task { @MainActor [weak self] in
+            guard let self, liveLocationsObserver == nil else { return }
+            let observer = await room.liveLocationsObserver()
+            let bridge = LiveLocationsBridge { [weak self] updates in
+                Task { @MainActor in self?.applyLocationShareUpdates(updates) }
+            }
+            liveLocationsObserver = observer
+            liveLocationsHandle = observer.subscribe(listener: bridge)
+        }
     }
 
     /// Drops everything: the info subscription, the account data listeners and the
@@ -183,7 +201,28 @@ final class RoomModel: Identifiable {
     func stop() {
         infoHandle = nil
         accountDataHandles = [:]
+        liveLocationsHandle = nil
+        liveLocationsObserver = nil
+        activeLocationShares = []
         timeline.stop()
+    }
+
+    private func applyLocationShareUpdates(_ updates: [LiveLocationShareUpdate]) {
+        for update in updates {
+            switch update {
+            case .append(let values): activeLocationShares.append(contentsOf: values)
+            case .clear: activeLocationShares.removeAll()
+            case .pushFront(let value): activeLocationShares.insert(value, at: 0)
+            case .pushBack(let value): activeLocationShares.append(value)
+            case .popFront: activeLocationShares.removeFirst()
+            case .popBack: activeLocationShares.removeLast()
+            case .insert(let index, let value): activeLocationShares.insert(value, at: Int(index))
+            case .set(let index, let value): activeLocationShares[Int(index)] = value
+            case .remove(let index): activeLocationShares.remove(at: Int(index))
+            case .truncate(let length): activeLocationShares.removeSubrange(Int(length)...)
+            case .reset(let values): activeLocationShares = values
+            }
+        }
     }
 
     private func received(_ new: RoomInfo) {
@@ -519,5 +558,17 @@ private nonisolated final class RoomAccountDataBridge: RoomAccountDataListener {
 
     func onChange(event: RoomAccountDataEvent, roomId: String) {
         handler(event)
+    }
+}
+
+private nonisolated final class LiveLocationsBridge: LiveLocationsListener {
+    private let handler: @Sendable ([LiveLocationShareUpdate]) -> Void
+
+    init(_ handler: @escaping @Sendable ([LiveLocationShareUpdate]) -> Void) {
+        self.handler = handler
+    }
+
+    func onUpdate(updates: [LiveLocationShareUpdate]) {
+        handler(updates)
     }
 }

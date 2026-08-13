@@ -3,6 +3,7 @@
 //  Crux
 //
 
+import CoreLocation
 import Foundation
 import MatrixRustSDK
 
@@ -51,6 +52,8 @@ final class TimelineModel {
         let replyTo: ReplyPreview?
         /// The file attached to this message, or nil for a plain text one.
         let media: MediaAttachment?
+        /// A live location share, or nil for a message that isn't one.
+        let location: LocationAttachment?
         ///when crux cant show message as text or other type (like image).
         let notice: Notice?
 
@@ -101,6 +104,24 @@ final class TimelineModel {
         let mimeType: String?
 
         var isImage: Bool { kind == .image }
+    }
+
+    /// A live location share (`org.matrix.msc3672.beacon_info`). This is just the
+    /// timeline's record that a share exists here — for the live-updating position,
+    /// `LocationAttachmentView` cross-references `RoomModel.activeLocationShares`,
+    /// since that's fed by the SDK's dedicated live-location observer and isn't
+    /// subject to the timeline's own diff cadence.
+    struct LocationAttachment {
+        let userId: String
+        /// The most recent position this timeline item itself has recorded, if any.
+        /// Nil until the first `m.beacon` arrives — or if it never did.
+        let lastKnownCoordinate: CLLocationCoordinate2D?
+        let lastUpdated: Date?
+        /// False once the share has ended, but the last known position is kept on screen.
+        let isLive: Bool
+        /// A one-time `m.location` pin (MSC3488) rather than a live beacon share —
+        /// it was never "live", so views shouldn't treat it as ended either.
+        var isStatic: Bool = false
     }
 
     /// A compact explanation shown in place of a message's body. Tapping it
@@ -174,6 +195,13 @@ final class TimelineModel {
         guard case .eventId(let eventID) = message.itemID else { throw TimelineError.notYetSent }
         let content = attachMentions(to: messageEventContentFromMarkdown(md: markdown), userIds)
         try await timeline?.sendReply(msg: content, eventId: eventID)
+    }
+
+    /// Sends a one-time (non-live) location pin — MSC3488, `m.location` msgtype.
+    func sendLocation(_ coordinate: CLLocationCoordinate2D) async throws {
+        let geoUri = GeoURI.string(for: coordinate)
+        try await timeline?.sendLocation(body: "Shared location", geoUri: geoUri, description: nil,
+                                         zoomLevel: nil, assetType: .sender, repliedToEventId: nil)
     }
 
     private func attachMentions(to content: RoomMessageEventContentWithoutRelation,
@@ -273,6 +301,7 @@ final class TimelineModel {
                        canReply: event.canBeRepliedTo,
                        replyTo: Self.replyPreview(of: content.inReplyTo),
                        media: Self.media(of: content.kind),
+                       location: Self.location(of: content.kind, senderId: event.sender, timestamp: event.timestamp),
                        notice: Self.notice(of: content.kind),
                        itemID: event.eventOrTransactionId)
     }
@@ -332,9 +361,6 @@ final class TimelineModel {
         case .poll(let question, _, _, _, _, _, _):
             return Notice(icon: "chart.bar", title: "Poll: \(question)",
                           detail: "Polls aren't supported in Crux yet — open this room in another client to vote.")
-        case .liveLocation:
-            return Notice(icon: "location", title: "Live location",
-                          detail: "Live location sharing isn't supported in Crux yet.")
         case .other(.rtcNotification):
             return Notice(icon: "phone.fill", title: "Started a call",
                           detail: "Click the call button at the top of this room to join.")
@@ -343,7 +369,24 @@ final class TimelineModel {
         case .other(let eventType):
             return Notice(icon: "questionmark.square", title: "Unsupported message",
                           detail: "Crux doesn't know how to show this yet (\(Self.label(for: eventType))).")
-        case .message, .sticker:
+        case .message, .sticker, .liveLocation:
+            return nil
+        }
+    }
+
+    private static func location(of kind: MsgLikeKind, senderId: String, timestamp: UInt64) -> LocationAttachment? {
+        switch kind {
+        case .liveLocation(let content):
+            let last = content.locations.last
+            let coordinate = last.flatMap { GeoURI.coordinate(from: $0.geoUri) }
+            return LocationAttachment(userId: senderId, lastKnownCoordinate: coordinate,
+                                      lastUpdated: last.map { Self.date(from: $0.ts) }, isLive: content.isLive)
+        case .message(let content):
+            guard case .location(let pin) = content.msgType,
+                  let coordinate = GeoURI.coordinate(from: pin.geoUri) else { return nil }
+            return LocationAttachment(userId: senderId, lastKnownCoordinate: coordinate,
+                                      lastUpdated: Self.date(from: timestamp), isLive: false, isStatic: true)
+        default:
             return nil
         }
     }
@@ -492,11 +535,12 @@ extension TimelineModel.Message {
                        mentions: Mentions? = nil,
                        replyTo: TimelineModel.ReplyPreview? = nil,
                        media: TimelineModel.MediaAttachment? = nil,
+                       location: TimelineModel.LocationAttachment? = nil,
                        notice: TimelineModel.Notice? = nil) -> Self {
         .init(id: id, sender: sender, senderId: senderId, senderAvatarUrl: senderAvatarUrl, body: body, date: Date(),
               isOwn: isOwn, isEdited: isEdited, sendState: sendState,
               reactions: reactions, mentions: mentions, isEditable: isOwn, canReply: true,
-              replyTo: replyTo, media: media, notice: notice, itemID: .eventId(eventId: id))
+              replyTo: replyTo, media: media, location: location, notice: notice, itemID: .eventId(eventId: id))
     }
 }
 

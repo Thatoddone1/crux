@@ -28,7 +28,8 @@ struct RoomListView: View {
         @Bindable var router = router
 
         
-        let filteredRooms = displayedRooms.filter(filter.matches)
+        let sharingRoomIds = Set(session.locationShareManager.activeShares.keys)
+        let filteredRooms = displayedRooms.filter { filter.matches($0, sharingLocationIn: sharingRoomIds) }
 
         NavigationStack(path: $router.roomsPath) {
             List(filteredRooms) { room in
@@ -111,6 +112,7 @@ struct RoomListView: View {
 /// A joined room: avatar, name, the last thing said in it, and whatever chips apply.
 private struct RoomRow: View {
     let room: RoomModel
+    @Environment(UserSession.self) private var session
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -136,7 +138,7 @@ private struct RoomRow: View {
                         .lineLimit(2)
                         .opacity(latest.isPending ? 0.5 : 1)
                 }
-                RoomChips(room)
+                RoomChips(room, isSharingLocation: session.locationShareManager.isSharing(roomId: room.id))
             }
         }
         .padding(.vertical, 6)

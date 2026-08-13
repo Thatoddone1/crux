@@ -16,7 +16,16 @@ struct RoomFilterBar: View {
         var filter: RoomListModel.RoomFilter { id }
     }
 
-    private let options: [Option] = [
+    @AppStorage(Experiment.liveLocation.id, store: AppConfiguration.defaults)
+    private var liveLocationEnabled = false
+
+    private var options: [Option] {
+        baseOptions + (liveLocationEnabled
+            ? [Option(id: .sharingLocation, title: "Sharing Location", icon: "location.fill")]
+            : [])
+    }
+
+    private let baseOptions: [Option] = [
         Option(id: .all, title: "All", icon: "tray.fill"),
         Option(id: .unread, title: "Unreads", icon: "circle.fill"),
         Option(id: .people, title: "People", icon: "person.fill"),

@@ -17,10 +17,16 @@ struct Composer: View{
     var replyingTo: TimelineModel.Message? = nil
     var onReply: ((_ draft: String, _ message: TimelineModel.Message, _ mentions: [String]) -> Void)? = nil
     var onCancelReply: (() -> Void)? = nil
+    var onShareLocation: ((_ duration: TimeInterval) -> Void)? = nil
+    var onSendLocationPin: (() -> Void)? = nil
     var focus: FocusState<Bool>.Binding
 
     //inserted token mapped to user id
     @State private var mentionedUserIds: [String: String] = [:]
+    @State private var isPickingLocationDuration = false
+    @AppStorage(Experiment.liveLocation.id, store: AppConfiguration.defaults)
+    private var liveLocationEnabled = false
+    @State private var isAttachmentMenuOpen = false
 
     ///shape of the composer
     private var shape: some Shape { .rect(cornerRadius: 20) }
@@ -64,23 +70,114 @@ struct Composer: View{
                 mentionSuggestionsBar
             }
             HStack(spacing: 8) {
+                attachmentButton
                 TextField(replyingTo == nil ? "Message" : "Reply", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .focused(focus)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
+                    .frame(minHeight: composerButtonSize)
                     .glassEffect(in: shape)
                     .onSubmit(submit)
+                    .onTapGesture { closeAttachmentMenu() }
                 Button(action: submit) {
                     Image(systemName: replyingTo == nil ? "arrow.up" : "arrowshape.turn.up.left.fill")
                         .font(.title2)
+                        .frame(width: composerButtonSize, height: composerButtonSize)
                 }
                 .buttonStyle(.glassProminent)
+                .buttonBorderShape(.circle)
                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding()
         .animation(.snappy(duration: 0.22), value: replyingTo?.id)
+        .sheet(isPresented: $isPickingLocationDuration) {
+            LocationShareDurationPicker { duration in
+                onShareLocation?(duration)
+            }
+        }
+    }
+
+    private let composerButtonSize: CGFloat = 40
+
+
+    private var attachmentButton: some View {
+        Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                isAttachmentMenuOpen.toggle()
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: composerButtonSize, height: composerButtonSize)
+                .rotationEffect(.degrees(isAttachmentMenuOpen ? 45 : 0))
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .background {
+            if isAttachmentMenuOpen {
+                Color.clear
+                    .contentShape(.rect)
+                    .ignoresSafeArea()
+                    .onTapGesture { closeAttachmentMenu() }
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if isAttachmentMenuOpen {
+                attachmentPanel
+                    .offset(y: -(composerButtonSize + 12))
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity),
+                        removal: .scale(scale: 0.85, anchor: .bottomLeading).combined(with: .opacity)))
+            }
+        }
+    }
+
+    private var attachmentPanel: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if liveLocationEnabled {
+                attachmentRow(icon: "location.fill", tint: .green, title: "Share Live Location") {
+                    isPickingLocationDuration = true
+                }
+            }
+            attachmentRow(icon: "mappin.circle.fill", tint: .blue, title: "Send Current Location") {
+                onSendLocationPin?()
+            }
+        }
+        .padding(6)
+        .glassEffect(in: .rect(cornerRadius: 18))
+        .fixedSize()
+    }
+
+    private func attachmentRow(icon: String, tint: Color, title: String, action: @escaping () -> Void) -> some View {
+        Button {
+            closeAttachmentMenu()
+            action()
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(tint.gradient, in: .circle)
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 12)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func closeAttachmentMenu() {
+        guard isAttachmentMenuOpen else { return }
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+            isAttachmentMenuOpen = false
+        }
     }
 
     private var mentionSuggestionsBar: some View {

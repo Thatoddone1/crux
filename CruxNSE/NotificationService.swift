@@ -5,20 +5,21 @@
 
 import MatrixRustSDK
 import UserNotifications
+import os
+
+private let logger = Logger(subsystem: "me.joshuarocks.crux", category: "NotificationService")
 
 /// Decrypts an incoming push and replaces the placeholder the gateway sent.
-/// The push carries only a room and event id, so everything the user reads is
-/// fetched and decrypted here, within a 30-second budget.
 final class NotificationService: UNNotificationServiceExtension {
     private let lock = NSLock()
     private var contentHandler: ((UNNotificationContent) -> Void)?
-    private var fallback = UNNotificationContent()
+    private var badge: NSNumber?
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         lock.withLock {
             self.contentHandler = contentHandler
-            self.fallback = request.content
+            self.badge = request.content.badge
         }
 
         let userInfo = request.content.userInfo
@@ -32,13 +33,19 @@ final class NotificationService: UNNotificationServiceExtension {
         }
     }
 
+
     override func serviceExtensionTimeWillExpire() {
         deliver(nil)
     }
 
     private func content(roomId: String, eventId: String, badge: NSNumber?) async -> UNNotificationContent? {
-        guard let result = try? await NotificationSession.shared.notification(roomId: roomId,
-                                                                             eventId: eventId) else { return nil }
+        let result: (status: NotificationStatus, client: Client)
+        do {
+            result = try await NotificationSession.shared.notification(roomId: roomId, eventId: eventId)
+        } catch {
+            logger.error("Couldn't fetch notification for \(eventId, privacy: .public) in \(roomId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
 
         switch result.status {
         case .event(let item):
@@ -49,19 +56,19 @@ final class NotificationService: UNNotificationServiceExtension {
                                                             client: result.client)
         // Muted by a push rule, sent by an ignored user, or since deleted.
         case .eventFilteredOut, .eventRedacted:
-            return NotificationContentBuilder.suppressed
+            return nil
         case .eventNotFound:
+            logger.info("Event not found (likely superseded): \(eventId, privacy: .public) in \(roomId, privacy: .public)")
             return nil
         }
     }
 
-    /// Always runs exactly once — iOS shows nothing and eventually throttles the
-    /// app if the handler is skipped, and expiry can race a successful fetch.
+
     private func deliver(_ content: UNNotificationContent?) {
-        let handler = lock.withLock {
+        let (handler, badge) = lock.withLock {
             defer { contentHandler = nil }
-            return contentHandler
+            return (contentHandler, self.badge)
         }
-        handler?(content ?? fallback)
+        handler?(content ?? NotificationContentBuilder.suppressed(badge: badge))
     }
 }

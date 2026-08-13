@@ -24,6 +24,7 @@
 	<array>
 		<string>voip</string>
 		<string>audio</string>
+		<string>location</string>
 	</array>
 </dict>
 </plist>

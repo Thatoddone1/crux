@@ -70,9 +70,10 @@ final class RoomListModel {
     
     //used to filter the room list a bit more easily
     enum RoomFilter: Hashable {
-        case all, invites, favourites, unread, lowPriority, people, rooms
+        case all, invites, favourites, unread, lowPriority, people, rooms, sharingLocation
 
-        func matches(_ room: RoomModel) -> Bool {
+        
+        func matches(_ room: RoomModel, sharingLocationIn roomIds: Set<String> = []) -> Bool {
             switch self {
             case .all: true
             case .invites: room.isInvite
@@ -81,6 +82,7 @@ final class RoomListModel {
             case .lowPriority: room.isLowPriority
             case .people: room.isDirect
             case .rooms: !room.isDirect
+            case .sharingLocation: roomIds.contains(room.id) //just so we can tag it, the state for this lives in the UserSession
             }
         }
     }

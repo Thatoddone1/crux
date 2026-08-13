@@ -13,14 +13,42 @@ private let logger = Logger(subsystem: "me.joshuarocks.crux", category: "Notific
 
 /// Turns a decrypted `NotificationItem` into the notification iOS shows.
 enum NotificationContentBuilder {
-    /// An empty content tells iOS to drop the notification entirely.
-    static let suppressed = UNNotificationContent()
+    static func suppressed(badge: NSNumber? = nil) -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.badge = badge
+        return content
+    }
+
+    
+    private static func locationUpdate(roomId: String, badge: NSNumber?) async -> UNNotificationContent {
+        let center = UNUserNotificationCenter.current()
+        let stale = await center.deliveredNotifications().filter {
+            $0.request.content.categoryIdentifier == AppConfiguration.Push.locationCategory
+                && $0.request.content.userInfo[AppConfiguration.Push.roomIdKey] as? String == roomId
+        }
+        center.removeDeliveredNotifications(withIdentifiers: stale.map(\.request.identifier))
+
+        let content = UNMutableNotificationContent()
+        content.title = "Live location"
+        content.body = "Position updated"
+        content.badge = badge
+        content.sound = nil
+        content.interruptionLevel = .passive
+        content.threadIdentifier = roomId
+        content.categoryIdentifier = AppConfiguration.Push.locationCategory
+        content.userInfo = [AppConfiguration.Push.roomIdKey: roomId]
+        return content
+    }
 
     static func content(for item: NotificationItem,
                         roomId: String,
                         eventId: String,
                         badge: NSNumber?,
                         client: Client) async -> UNNotificationContent {
+        if isBeaconEvent(item) {
+            return await locationUpdate(roomId: roomId, badge: badge)
+        }
+
         if let call = incomingCall(in: item) {
             return await callContent(call, item: item, roomId: roomId, eventId: eventId, client: client)
         }
@@ -52,9 +80,7 @@ enum NotificationContentBuilder {
                                                 avatar: avatar)) ?? content
     }
 
-    /// Gives the notification the same treatment Messages gets: the sender's
-    /// avatar in a circle, and a conversation iOS can group and reply to.
-    /// Any failure here falls back to plain content rather than no notification.
+
     private static func communicationContent(_ content: UNMutableNotificationContent,
                                              item: NotificationItem,
                                              roomId: String,
@@ -157,6 +183,15 @@ enum NotificationContentBuilder {
             logger.error("Couldn't attach caller avatar: \(error.localizedDescription, privacy: .public)")
             return nil
         }
+    }
+
+
+    private static func isBeaconEvent(_ item: NotificationItem) -> Bool {
+        guard let data = item.rawEvent.data(using: .utf8),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let type = json["type"] as? String else { return false }
+        return ["org.matrix.msc3672.beacon_info", "org.matrix.msc3672.beacon",
+                "m.beacon_info", "m.beacon"].contains(type)
     }
 
     private static func senderId(of item: NotificationItem) -> String {

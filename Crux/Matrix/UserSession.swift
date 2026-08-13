@@ -5,6 +5,9 @@
 
 import Foundation
 import MatrixRustSDK
+import os
+
+private let logger = Logger(subsystem: "me.joshuarocks.crux", category: "UserSession")
 
 enum RoomCreationError: LocalizedError {
     case emptyName
@@ -23,6 +26,7 @@ final class UserSession {
     let verification: VerificationModel
     let mountain = MountainModel()
     var callViewModel: CallViewModel!
+    var locationShareManager: LocationShareManager!
 
     /// The signed-in user's own display name, for menus etc.
     private(set) var displayName: String?
@@ -42,6 +46,7 @@ final class UserSession {
         spaces = SpaceListModel(service: await client.spaceService(), roomListService: roomListService)
         verification = VerificationModel(client: client)
         callViewModel = CallViewModel(session: self)
+        locationShareManager = LocationShareManager(session: self)
     }
 
     /// Starts syncing with the homeserver and populating the room list, amoung other things
@@ -58,6 +63,26 @@ final class UserSession {
         if let profile = try? await client.getProfile(userId: userId) {
             displayName = profile.displayName
             avatarUrl = profile.avatarUrl
+        }
+
+        await suppressBeaconNotifications()
+    }
+
+    
+    private func suppressBeaconNotifications() async {
+        let rules: [(id: String, pattern: String)] = [
+            ("me.joshuarocks.crux.no_notify_beacon", "*.beacon"),
+            ("me.joshuarocks.crux.no_notify_beacon_info", "*.beacon_info"),
+        ]
+        let settings = await client.getNotificationSettings()
+        for rule in rules {
+            do {
+                try await settings.setCustomPushRule(
+                    ruleId: rule.id, ruleKind: .override, actions: [],
+                    conditions: [.eventMatch(key: "type", pattern: rule.pattern)])
+            } catch {
+                logger.error("Couldn't set push rule \(rule.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
