@@ -124,8 +124,8 @@ private struct RoomRow: View {
                         .font(.headline)
                         .lineLimit(1)
                     Spacer(minLength: 0)
-                    if let latest = room.latestMessage {
-                        Text(latest.date, style: .relative)
+                    if let date = room.latestMessage?.date {
+                        Text(date, style: .relative)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)

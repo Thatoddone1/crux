@@ -226,7 +226,7 @@ final class SearchModel {
 
         switch id {
         case .user(let userId):
-            return personOrExistingDM(UserProfile(userId: userId, displayName: nil, avatarUrl: nil))
+            return personOrExistingDM(UserProfile(userId: userId, displayName: nil, avatarUrl: nil, status: nil, call: nil))
         case .room(let roomId):
             return roomResult(for: roomId)
         case .roomAlias(let alias):

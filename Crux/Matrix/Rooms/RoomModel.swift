@@ -39,10 +39,9 @@ final class RoomModel: Identifiable {
     var notificationDefaults = NotificationDefaults()
     private var notificationSettings: NotificationSettings?
 
-    // Cheap snapshots taken at init so name/avatar/heroes are populated before the first `RoomInfo` arrives; `info` supersedes them once it loads.
+    // Cheap snapshots taken at init so name/avatar are populated before the first `RoomInfo` arrives; `info` supersedes them once it loads.
     private let fallbackName: String
     private let fallbackAvatarUrl: String?
-    private let fallbackHeroes: [RoomHero]
 
     ///overrides the name and topic while the room info is still updaing, right after an edit.
     private var nameOverride: String?
@@ -80,7 +79,7 @@ final class RoomModel: Identifiable {
     struct LatestMessage: Equatable {
         let sender: String
         let body: String
-        let date: Date
+        let date: Date?
         let isOwn: Bool
         /// Still in the send queue — worth dimming in a preview.
         let isPending: Bool
@@ -93,7 +92,6 @@ final class RoomModel: Identifiable {
         self.timeline = TimelineModel(room: room)
         self.fallbackName = room.displayName() ?? room.id()
         self.fallbackAvatarUrl = room.avatarUrl()
-        self.fallbackHeroes = room.heroes()
     }
 
     // MARK: Display values
@@ -135,7 +133,7 @@ final class RoomModel: Identifiable {
     var isInvite: Bool { membership == .invited }
 
     var joinedMembersCount: Int { Int(info?.joinedMembersCount ?? 0) }
-    private var heroes: [RoomHero] { info?.heroes ?? fallbackHeroes }
+    private var heroes: [RoomHero] { info?.heroes ?? [] }
     /// The other participant in a DM, for opening their profile from the title.
     var directHeroId: String? { heroes.first?.userId }
 
@@ -523,9 +521,9 @@ extension RoomModel.LatestMessage {
             guard let body = Self.body(of: content) else { return nil }
             self.init(sender: Self.name(of: profile, fallback: sender), body: body,
                       date: Self.date(from: timestamp), isOwn: sender == ownUserId, isPending: true)
-        case .remoteInvite(let timestamp, let inviter, let inviterProfile):
+        case .remoteInvite(let inviter, let inviterProfile):
             let name = Self.name(of: inviterProfile, fallback: inviter ?? "Someone")
-            self.init(sender: name, body: "invited you", date: Self.date(from: timestamp),
+            self.init(sender: name, body: "invited you", date: nil,
                       isOwn: false, isPending: false)
         }
     }
@@ -540,7 +538,7 @@ extension RoomModel.LatestMessage {
     }
 
     private static func name(of profile: ProfileDetails, fallback: String) -> String {
-        if case .ready(let displayName, _, _) = profile, let displayName { return displayName }
+        if case .ready(let displayName, _, _, _, _) = profile, let displayName { return displayName }
         return fallback
     }
 

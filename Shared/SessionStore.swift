@@ -15,7 +15,9 @@ nonisolated struct StoredSession: Codable {
     let deviceId: String
     let homeserverUrl: String
     let oauthData: String?
-    let usesNativeSlidingSync: Bool
+    // Older Keychain entries only recorded whether the pre-stable sync API was in use.
+    private let usesNativeSlidingSync: Bool
+    private let usesStableSlidingSync: Bool?
 
     /// Directory name under the App Group container. Stored as a name rather
     /// than a path because the container moves between installs.
@@ -28,7 +30,8 @@ nonisolated struct StoredSession: Codable {
         deviceId = session.deviceId
         homeserverUrl = session.homeserverUrl
         oauthData = session.oauthData
-        usesNativeSlidingSync = session.slidingSyncVersion == .native
+        usesNativeSlidingSync = session.slidingSyncVersion != .none
+        usesStableSlidingSync = session.slidingSyncVersion == .stable
         self.sessionDirectory = sessionDirectory
     }
 
@@ -39,7 +42,7 @@ nonisolated struct StoredSession: Codable {
                 deviceId: deviceId,
                 homeserverUrl: homeserverUrl,
                 oauthData: oauthData,
-                slidingSyncVersion: usesNativeSlidingSync ? .native : .none)
+                slidingSyncVersion: usesStableSlidingSync == true ? .stable : (usesNativeSlidingSync ? .unstable : .none))
     }
 }
 

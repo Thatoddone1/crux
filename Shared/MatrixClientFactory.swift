@@ -25,9 +25,9 @@ nonisolated enum MatrixClientFactory {
             .sessionPaths(dataPath: SessionPaths.dataDirectory(for: sessionDirectory).path(percentEncoded: false),
                           cachePath: SessionPaths.cacheDirectory(for: sessionDirectory).path(percentEncoded: false))
             .crossProcessLockConfig(crossProcessLockConfig: .multiProcess(holderName: process.rawValue))
-            .slidingSyncVersionBuilder(versionBuilder: .discoverNative)
+            .slidingSyncVersionBuilder(versionBuilder: .discover)
             .setSessionDelegate(sessionDelegate: sessionDelegate)
-            .userAgent(userAgent: AppConfiguration.clientName)
+            .httpSettings(settings: HttpSettings(userAgent: AppConfiguration.clientName))
 
         switch process {
         case .app:

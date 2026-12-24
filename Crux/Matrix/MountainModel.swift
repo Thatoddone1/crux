@@ -533,7 +533,7 @@ final class MountainModel {
     }
 
     private static func displayName(of profile: ProfileDetails) -> String? {
-        if case .ready(let name, _, _) = profile { return name }
+        if case .ready(let name, _, _, _, _) = profile { return name }
         return nil
     }
 

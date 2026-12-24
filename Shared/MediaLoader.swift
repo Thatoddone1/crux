@@ -41,14 +41,14 @@ final class MediaLoader {
             return await fullImage(from: source, client: client)
         }
         return await load(key: "\(uploaderThumbnail.url())#full") {
-            try? await client.getMediaContent(mediaSource: uploaderThumbnail)
+            try? await client.getMediaContent(mediaSource: uploaderThumbnail, progressWatcher: nil)
         }
     }
 
     /// Fetches the attachment at its original resolution
     func fullImage(from source: MediaSource, client: Client) async -> UIImage? {
         await load(key: "\(source.url())#full") {
-            try? await client.getMediaContent(mediaSource: source)
+            try? await client.getMediaContent(mediaSource: source, progressWatcher: nil)
         }
     }
 
@@ -67,7 +67,7 @@ final class MediaLoader {
         let url = Self.cacheURL(for: source, filename: filename, mimeType: mimeType)
         if FileManager.default.fileExists(atPath: url.path) { return url }
 
-        guard let data = try? await client.getMediaContent(mediaSource: source) else { return nil }
+        guard let data = try? await client.getMediaContent(mediaSource: source, progressWatcher: nil) else { return nil }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
         return url

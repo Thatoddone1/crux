@@ -280,7 +280,7 @@ final class TimelineModel {
     private func message(from item: TimelineItem, event: EventTimelineItem) -> Message? {
         guard case .msgLike(let content) = event.content else { return nil }
 
-        let reactions = content.reactions.map { reaction in
+        let reactions = event.reactions.map { reaction in
             Reaction(key: reaction.key,
                      count: reaction.senders.count,
                      includesMe: reaction.senders.contains { $0.senderId == ownUserID })
@@ -316,7 +316,7 @@ final class TimelineModel {
             return ReplyPreview(eventId: eventId, senderId: nil, sender: nil, body: nil)
         }
         var name = sender
-        if case .ready(let displayName, _, _) = profile, let displayName { name = displayName }
+        if case .ready(let displayName, _, _, _, _) = profile, let displayName { name = displayName }
         return ReplyPreview(eventId: eventId, senderId: sender, sender: name, body: Self.body(of: msgLike.kind))
     }
 
@@ -405,10 +405,8 @@ final class TimelineModel {
             "poll"
         case .beacon, .location:
             "location"
-        case .other(let raw):
-            raw
         default:
-            "unknown type"
+            eventType.description
         }
     }
 
@@ -418,6 +416,8 @@ final class TimelineModel {
             return "This message couldn't be decrypted."
         }
         switch cause {
+        case .malformed:
+            return "This encrypted message is malformed."
         case .sentBeforeWeJoined:
             return "Sent before you joined this room, so your device never received the keys."
         case .verificationViolation:
@@ -502,14 +502,14 @@ final class TimelineModel {
     }
 
     private static func displayName(of event: EventTimelineItem) -> String {
-        if case .ready(let displayName, _, _) = event.senderProfile, let displayName {
+        if case .ready(let displayName, _, _, _, _) = event.senderProfile, let displayName {
             return displayName
         }
         return event.sender
     }
 
     private static func avatarUrl(of event: EventTimelineItem) -> String? {
-        if case .ready(_, _, let avatarUrl) = event.senderProfile {
+        if case .ready(_, _, let avatarUrl, _, _) = event.senderProfile {
             return avatarUrl
         }
         return nil

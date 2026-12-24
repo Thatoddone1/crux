@@ -242,8 +242,7 @@ final class MatrixService {
     /// Permanently deletes a password-based account, then tears down the local session.
     func deactivateAccount(password: String, eraseData: Bool) async throws {
         guard case .signedIn(let session) = state else { return }
-        let authData = AuthData.password(passwordDetails: .init(identifier: session.userId, password: password))
-        try await session.client.deactivateAccount(authData: authData, eraseData: eraseData)
+        try await session.client.deactivateAccount(password: password, eraseData: eraseData)
 
         state = .signedOut
         await push.signingOut(session.client)
